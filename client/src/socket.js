@@ -81,6 +81,7 @@ function createSocket() {
 
 function ensureSocket() {
   if (!socketRef) {
+    shouldReconnect = true;
     socketRef = createSocket();
   }
   return socketRef;

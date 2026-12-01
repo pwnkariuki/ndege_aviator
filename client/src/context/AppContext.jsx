@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { api, getToken, onTokenChange, setToken } from '../api';
-import { emit } from '../socket';
+import { emit, close as closeSocket } from '../socket';
 
 const AppContext = createContext(null);
 
@@ -66,7 +66,7 @@ export function AppProvider({ children }) {
     setToken(data.token);
     setUser(data.user);
     setBalance(data.balance);
-    socket.emit('auth', data.token);
+    emit('auth', data.token);
     toast(`Welcome back, ${data.user.username}!`, 'success');
     return data;
   }, [toast]);
@@ -76,7 +76,7 @@ export function AppProvider({ children }) {
     setToken(data.token);
     setUser(data.user);
     setBalance(data.balance);
-    socket.emit('auth', data.token);
+    emit('auth', data.token);
     toast('Account created. KSh 500 welcome bonus credited!', 'success');
     return data;
   }, [toast]);
@@ -90,6 +90,7 @@ export function AppProvider({ children }) {
     setToken(null);
     setUser(null);
     setBalance(0);
+    closeSocket();
     toast('You have been logged out.', 'info');
   }, [toast]);
 
