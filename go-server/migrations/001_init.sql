@@ -7,8 +7,11 @@ CREATE TABLE IF NOT EXISTS users (
   balance       NUMERIC(14, 2) NOT NULL DEFAULT 0 CHECK (balance >= 0),
   is_admin      BOOLEAN NOT NULL DEFAULT FALSE,
   created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  last_login_at TIMESTAMPTZ
+  last_login_at TIMESTAMPTZ,
+  session_invalid_before TIMESTAMPTZ NOT NULL DEFAULT '1970-01-01T00:00:00Z'
 );
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS session_invalid_before TIMESTAMPTZ NOT NULL DEFAULT '1970-01-01T00:00:00Z';
 
 CREATE TABLE IF NOT EXISTS transactions (
   id            SERIAL PRIMARY KEY,

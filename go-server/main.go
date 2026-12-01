@@ -25,6 +25,7 @@ import (
 
 func main() {
 	cfg := config.Load()
+	startedAt := time.Now()
 
 	db, err := database.Connect(cfg)
 	if err != nil {
@@ -45,7 +46,7 @@ func main() {
 			hub.Send(client, "game:autherror", "Session expired. Please log in again.")
 			return
 		}
-		if auth.IsBlacklisted(db, token) {
+		if auth.IsBlacklisted(db, token) || auth.IsSessionInvalidated(db, claims) {
 			hub.Send(client, "game:autherror", "Session ended. Please log in again.")
 			return
 		}
@@ -56,6 +57,7 @@ func main() {
 			return
 		}
 		client.SetUser(userID, username)
+		client.SetToken(token)
 		hub.Join(userID, client)
 		hub.Send(client, "game:authenticated", gin.H{"username": username, "activeBet": engine.GetActiveBet(userID)})
 	}
@@ -63,6 +65,12 @@ func main() {
 	hub.OnCashout = func(client *ws.Client, betID int64) {
 		if client.UserID() <= 0 {
 			hub.Send(client, "game:error", "Please log in to cash out.")
+			return
+		}
+		token := client.Token()
+		claims, err := auth.ParseToken(token, cfg.JWTSecret)
+		if err != nil || auth.IsBlacklisted(db, token) || auth.IsSessionInvalidated(db, claims) {
+			hub.Send(client, "game:error", "Session ended. Please log in again.")
 			return
 		}
 		if _, _, err := engine.CashOut(client.UserID(), betID); err != nil {
@@ -73,8 +81,8 @@ func main() {
 	hub.OnRequest = func(client *ws.Client) {
 		if client.UserID() > 0 {
 			hub.Send(client, "game:authenticated", gin.H{
-				"username":    client.Username(),
-				"activeBet":  engine.GetActiveBet(client.UserID()),
+				"username":  client.Username(),
+				"activeBet": engine.GetActiveBet(client.UserID()),
 			})
 		}
 		hub.Send(client, "game:state", engine.PublicState())
@@ -117,7 +125,7 @@ func main() {
 	})
 
 	r.GET("/api/health", func(c *gin.Context) {
-		c.JSON(200, gin.H{"status": "ok", "uptime": time.Since(time.Now()).Seconds(), "time": time.Now().Format("2006-01-02T15:04:05Z07:00")})
+		c.JSON(200, gin.H{"status": "ok", "uptime": time.Since(startedAt).Seconds(), "time": time.Now().Format("2006-01-02T15:04:05Z07:00")})
 	})
 
 	r.POST("/api/auth/register", handler.Register)

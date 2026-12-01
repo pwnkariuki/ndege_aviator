@@ -53,17 +53,24 @@ func (h *Handler) UpdateProfile(c *gin.Context) {
 		phone = &req.Phone
 	}
 	if _, err := h.Engine.DB().Exec(`UPDATE users SET username = $1, phone = $2 WHERE id = $3`, username, phone, user.ID); err != nil {
+		if strings.Contains(err.Error(), "users_username_key") {
+			fail(c, http.StatusConflict, "that username is already in use")
+			return
+		}
 		fail(c, http.StatusInternalServerError, "could not update profile")
 		return
 	}
 	var updated models.User
 	var updatedPhone sql.NullString
-	_ = h.Engine.DB().QueryRow(`
+	if err := h.Engine.DB().QueryRow(`
 		SELECT id, email, username, phone, password_hash, balance, is_admin, created_at, last_login_at
 		FROM users WHERE id = $1`, user.ID).Scan(
 		&updated.ID, &updated.Email, &updated.Username, &updatedPhone, &updated.PasswordHash,
 		&updated.Balance, &updated.IsAdmin, &updated.CreatedAt, &updated.LastLoginAt,
-	)
+	); err != nil {
+		fail(c, http.StatusInternalServerError, "profile updated but could not reload it")
+		return
+	}
 	if updatedPhone.Valid {
 		updated.Phone = &updatedPhone.String
 	}
@@ -287,8 +294,20 @@ func (h *Handler) Stats(c *gin.Context) {
 }
 
 func (h *Handler) LogoutAll(c *gin.Context) {
-	if _, err := h.Engine.DB().Exec(`DELETE FROM sessions_blacklist WHERE expires_at < NOW()`); err != nil {
+	user := auth.CurrentUser(c)
+	if user == nil {
+		fail(c, http.StatusUnauthorized, "authentication required")
+		return
+	}
+	if _, err := h.Engine.DB().Exec(
+		`UPDATE users SET session_invalid_before = NOW() WHERE id = $1`,
+		user.ID,
+	); err != nil {
 		fail(c, http.StatusInternalServerError, "could not logout")
+		return
+	}
+	if _, err := h.Engine.DB().Exec(`DELETE FROM sessions_blacklist WHERE expires_at < NOW()`); err != nil {
+		fail(c, http.StatusInternalServerError, "could not clean expired sessions")
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"message": "All sessions ended."})

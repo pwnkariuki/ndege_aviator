@@ -86,6 +86,18 @@ func IsBlacklisted(db *sql.DB, token string) bool {
 	return err == nil
 }
 
+func IsSessionInvalidated(db *sql.DB, claims *Claims) bool {
+	var invalidBefore time.Time
+	err := db.QueryRow(
+		"SELECT session_invalid_before FROM users WHERE id = $1",
+		claims.Subject,
+	).Scan(&invalidBefore)
+	if err != nil || claims.IssuedAt == nil {
+		return false
+	}
+	return !claims.IssuedAt.Time.After(invalidBefore)
+}
+
 func Middleware(db *sql.DB, secret string) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		header := c.GetHeader("Authorization")
@@ -103,6 +115,11 @@ func Middleware(db *sql.DB, secret string) gin.HandlerFunc {
 		claims, err := ParseToken(token, secret)
 		if err != nil {
 			c.JSON(http.StatusUnauthorized, gin.H{"error": "Your session has expired. Please log in again."})
+			c.Abort()
+			return
+		}
+		if IsSessionInvalidated(db, claims) {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "Session has been ended. Please log in again."})
 			c.Abort()
 			return
 		}

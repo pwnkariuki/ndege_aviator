@@ -57,28 +57,38 @@ func (h *Handler) Register(c *gin.Context) {
 		fail(c, http.StatusInternalServerError, "could not create account")
 		return
 	}
+	tx, err := h.Engine.DB().Begin()
+	if err != nil {
+		fail(c, http.StatusInternalServerError, "could not create account")
+		return
+	}
+	defer tx.Rollback()
 	var userID int64
-	if err := h.Engine.DB().QueryRow(
+	if err := tx.QueryRow(
 		"INSERT INTO users (email, username, phone, password_hash, balance) VALUES ($1,$2,$3,$4,0) RETURNING id",
 		email, username, req.Phone, string(hash),
 	).Scan(&userID); err != nil {
 		fail(c, http.StatusConflict, "an account with that email or username already exists")
 		return
 	}
-	token, expires, err := auth.GenerateToken(userID, username, email, h.Cfg.JWTSecret, h.Cfg.JWTExpiry)
-	if err != nil {
-		fail(c, http.StatusInternalServerError, "could not create token")
-		return
-	}
-	if _, err := h.Engine.DB().Exec(`UPDATE users SET balance = 500 WHERE id = $1`, userID); err != nil {
+	if _, err := tx.Exec(`UPDATE users SET balance = 500 WHERE id = $1`, userID); err != nil {
 		fail(c, http.StatusInternalServerError, "could not credit bonus")
 		return
 	}
-	if _, err := h.Engine.DB().Exec(`
+	if _, err := tx.Exec(`
 		INSERT INTO transactions (user_id, type, amount, balance_after, reference, description)
 		VALUES ($1, 'bonus', 500, 500, $2, 'welcome bonus')`,
 		userID, "BONUS-"+fmt.Sprintf("%x", time.Now().UnixNano())); err != nil {
 		fail(c, http.StatusInternalServerError, "could not record bonus")
+		return
+	}
+	if err := tx.Commit(); err != nil {
+		fail(c, http.StatusInternalServerError, "could not create account")
+		return
+	}
+	token, expires, err := auth.GenerateToken(userID, username, email, h.Cfg.JWTSecret, h.Cfg.JWTExpiry)
+	if err != nil {
+		fail(c, http.StatusInternalServerError, "could not create token")
 		return
 	}
 	_ = expires
@@ -127,6 +137,7 @@ func (h *Handler) Login(c *gin.Context) {
 			&user2.IsAdmin, &user2.CreatedAt, &user2.LastLoginAt,
 		); err2 == nil {
 			user = user2
+			err = nil
 		}
 	}
 	if err != nil {

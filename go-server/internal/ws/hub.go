@@ -24,6 +24,7 @@ type Client struct {
 	mu       sync.RWMutex
 	userID   int64
 	username string
+	token    string
 }
 
 func (c *Client) UserID() int64 {
@@ -45,6 +46,18 @@ func (c *Client) SetUser(id int64, username string) {
 	c.mu.Unlock()
 }
 
+func (c *Client) SetToken(token string) {
+	c.mu.Lock()
+	c.token = token
+	c.mu.Unlock()
+}
+
+func (c *Client) Token() string {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return c.token
+}
+
 func (c *Client) enqueue(payload []byte) {
 	select {
 	case <-c.done:
@@ -62,15 +75,15 @@ func (c *Client) close() {
 }
 
 type Hub struct {
-	mu          sync.RWMutex
-	clients     map[*Client]struct{}
-	users       map[int64]map[*Client]struct{}
-	register    chan *Client
-	unregister  chan *Client
-	OnAuth      func(*Client, string)
-	OnCashout   func(*Client, int64)
-	OnRequest   func(*Client)
-	Upgrader    websocket.Upgrader
+	mu         sync.RWMutex
+	clients    map[*Client]struct{}
+	users      map[int64]map[*Client]struct{}
+	register   chan *Client
+	unregister chan *Client
+	OnAuth     func(*Client, string)
+	OnCashout  func(*Client, int64)
+	OnRequest  func(*Client)
+	Upgrader   websocket.Upgrader
 }
 
 func NewHub() *Hub {
