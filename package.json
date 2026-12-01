@@ -1,0 +1,21 @@
+{
+  "name": "ndege-aviator-clone",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Betika-inspired betting platform clone with auth, account management and an Aviator crash game",
+  "scripts": {
+    "dev": "concurrently -n server,client -c blue,green \"npm:dev:server\" \"npm:dev:client\"",
+    "dev:server": "go -C go-server run .",
+    "dev:client": "npm --prefix client run dev",
+    "server": "go -C go-server run .",
+    "start": "go -C go-server run .",
+    "build": "npm --prefix client run build",
+    "test": "go -C go-server test ./..."
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

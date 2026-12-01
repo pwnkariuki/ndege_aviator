@@ -1,0 +1,454 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { api, getToken } from '../api';
+import { emit, on, off } from '../socket';
+import { useApp } from '../context/AppContext';
+
+const QUICK = [50, 100, 200, 500, 1000];
+const MAX_SAMPLES = 340;
+
+function planePosition(sample) {
+  if (!sample) return { x: 30, y: 372 };
+  // Smooth curve: x grows with time, y rises with multiplier but eases near top
+  const tNorm = Math.min(1, (sample.t || 0) / 25000);
+  const mClamped = Math.min(sample.m, 26);
+  const x = 30 + (1 - Math.pow(1 - tNorm, 2.2)) * 940;
+  const y = 372 - (Math.pow(mClamped / 26, 0.72) * 344);
+  return { x: Math.min(970, x), y: Math.max(28, y) };
+}
+
+function planeRotation(samples, phase) {
+  // Compute tangent angle from recent trajectory for natural banking
+  if (phase === 'betting') return -8;
+  if (phase === 'crashed') return 90;
+  if (!samples || samples.length < 2) return -22;
+  const last = samples[samples.length - 1];
+  const prev = samples[Math.max(0, samples.length - 4)];
+  const pLast = planePosition(last);
+  const pPrev = planePosition(prev);
+  const dx = pLast.x - pPrev.x;
+  const dy = pLast.y - pPrev.y;
+  if (dx === 0) return -22;
+  const angle = Math.atan2(dy, dx) * (180 / Math.PI);
+  // Clamp and ease toward horizontal-ish climb
+  const target = Math.max(-45, Math.min(-5, angle));
+  return target;
+}
+
+function planeBank(samples, phase) {
+  // Subtle roll based on acceleration of curve
+  if (phase !== 'flying') return 0;
+  if (!samples || samples.length < 3) return 0;
+  const p0 = planePosition(samples[Math.max(0, samples.length - 3)]);
+  const p1 = planePosition(samples[Math.max(0, samples.length - 2)]);
+  const p2 = planePosition(samples[samples.length - 1]);
+  const a1 = Math.atan2(p1.y - p0.y, p1.x - p0.x);
+  const a2 = Math.atan2(p2.y - p1.y, p2.x - p1.x);
+  const delta = (a2 - a1) * (180 / Math.PI);
+  return Math.max(-12, Math.min(12, delta * 2));
+}
+
+export default function Aviator() {
+  const { isAuthenticated, user, balance, toast, refreshBalance } = useApp();
+  const [phase, setPhase] = useState('waiting');
+  const [roundId, setRoundId] = useState('');
+  const [multiplier, setMultiplier] = useState(1);
+  const [samples, setSamples] = useState([]);
+  const [crashAt, setCrashAt] = useState(null);
+  const [history, setHistory] = useState([]);
+  const [bettingEndsAt, setBettingEndsAt] = useState(0);
+  const [countdown, setCountdown] = useState(0);
+  const [amount, setAmount] = useState('100');
+  const [autoEnabled, setAutoEnabled] = useState(false);
+  const [autoValue, setAutoValue] = useState('2.00');
+  const [activeBet, setActiveBet] = useState(null);
+  const [result, setResult] = useState(null);
+  const [feed, setFeed] = useState([]);
+  const [leaderboard, setLeaderboard] = useState([]);
+  const [betting, setBetting] = useState(false);
+  const startRef = useRef(0);
+  const listRef = useRef(null);
+
+  const loadSideData = useCallback(async () => {
+    try {
+      const [hist, board] = await Promise.all([api.get('/game/history'), api.get('/game/leaderboard')]);
+      setHistory(hist.history);
+      setLeaderboard(board.leaderboard);
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  }, [toast]);
+
+  useEffect(() => {
+    loadSideData();
+    if (getToken()) emit('auth', getToken());
+    emit('game:requeststate');
+  }, [loadSideData]);
+
+  useEffect(() => {
+    const onState = (s) => {
+      setPhase(s.phase);
+      setHistory(s.history || []);
+      if (s.roundId) setRoundId(s.roundId);
+      if (s.phase === 'betting') {
+        setBettingEndsAt(s.bettingEndsAt);
+        setMultiplier(1);
+        setSamples([]);
+        setCrashAt(null);
+        setResult(null);
+        setActiveBet(null);
+      }
+      if (s.phase === 'flying') {
+        startRef.current = Date.now();
+        setSamples([{ t: 0, m: 1 }]);
+      }
+      if (s.phase === 'crashed') {
+        setCrashAt(s.crashPoint ?? 1);
+      }
+    };
+
+    const onBetting = (d) => {
+      setPhase('betting');
+      setRoundId(d.roundId);
+      setBettingEndsAt(d.bettingEndsAt);
+      setMultiplier(1);
+      setSamples([]);
+      setCrashAt(null);
+      setResult(null);
+      setActiveBet(null);
+      setFeed([]);
+    };
+
+    const onFlying = (d) => {
+      setPhase('flying');
+      setRoundId(d.roundId);
+      startRef.current = d.startedAt || Date.now();
+      setSamples([{ t: 0, m: 1 }]);
+      setMultiplier(1);
+      setResult(null);
+    };
+
+    const onTick = (d) => {
+      if (d.roundId !== roundId && roundId) return;
+      setMultiplier(d.multiplier);
+      const t = Math.max(0, Date.now() - startRef.current);
+      setSamples((prev) => [...prev.slice(-MAX_SAMPLES), { t, m: d.multiplier }]);
+    };
+
+    const onCrashed = (d) => {
+      setPhase('crashed');
+      setCrashAt(d.crashMultiplier);
+      setMultiplier(d.crashMultiplier);
+      setHistory(d.history || []);
+      setActiveBet((bet) => {
+        if (bet) {
+          setResult({ type: 'lost', multiplier: d.crashMultiplier, amount: bet.amount });
+        }
+        return null;
+      });
+      loadSideData();
+    };
+
+    const onBetAccepted = (d) => {
+      setActiveBet({ betId: d.betId, amount: d.amount });
+      toast(`Bet placed · KSh ${Number(d.amount).toLocaleString('en-KE')}`, 'success');
+    };
+
+    const onCashedOut = (d) => {
+      setActiveBet(null);
+      setResult({
+        type: 'won',
+        multiplier: d.multiplier,
+        amount: d.payout,
+        automatic: d.automatic,
+      });
+      refreshBalance();
+      toast(`Cashed out at ${d.multiplier}x · KSh ${Number(d.payout).toLocaleString('en-KE')}`, 'success');
+    };
+
+    const onBetPlaced = (d) => {
+      if (d.mine) return;
+      setFeed((prev) => [{ ...d, id: `${Date.now()}-${Math.random()}` }, ...prev].slice(0, 6));
+    };
+
+    const onCashoutFeed = (d) => {
+      setFeed((prev) => [{ ...d, type: 'cashout', id: `${Date.now()}-${Math.random()}` }, ...prev].slice(0, 6));
+    };
+
+    const onAuth = (d) => {
+      if (d?.activeBet) setActiveBet(d.activeBet);
+    };
+
+    const onError = (msg) => toast(msg, 'error');
+
+    on('game:state', onState);
+    on('round:betting', onBetting);
+    on('round:flying', onFlying);
+    on('round:tick', onTick);
+    on('round:crashed', onCrashed);
+    on('game:betaccepted', onBetAccepted);
+    on('game:cashedout', onCashedOut);
+    on('round:betplaced', onBetPlaced);
+    on('round:cashout', onCashoutFeed);
+    on('game:authenticated', onAuth);
+    on('game:error', onError);
+
+    return () => {
+      off('game:state', onState);
+      off('round:betting', onBetting);
+      off('round:flying', onFlying);
+      off('round:tick', onTick);
+      off('round:crashed', onCrashed);
+      off('game:betaccepted', onBetAccepted);
+      off('game:cashedout', onCashedOut);
+      off('round:betplaced', onBetPlaced);
+      off('round:cashout', onCashoutFeed);
+      off('game:authenticated', onAuth);
+      off('game:error', onError);
+    };
+  }, [roundId, loadSideData, refreshBalance, toast]);
+
+  useEffect(() => {
+    if (phase !== 'betting' || !bettingEndsAt) return undefined;
+    const id = setInterval(() => {
+      setCountdown(Math.max(0, (bettingEndsAt - Date.now()) / 1000));
+    }, 100);
+    return () => clearInterval(id);
+  }, [phase, bettingEndsAt]);
+
+  useEffect(() => {
+    if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight;
+  }, [history.length]);
+
+  const placeBet = async () => {
+    if (!isAuthenticated) return toast('Log in to place a bet.', 'error');
+    const value = Number(amount);
+    if (!value || value < 10) return toast('Minimum bet is KSh 10.', 'error');
+    if (value > balance) return toast('Insufficient balance.', 'error');
+    if (autoEnabled && (Number(autoValue) < 1.1 || Number(autoValue) > 30)) {
+      return toast('Auto cash-out must be between 1.10x and 30x.', 'error');
+    }
+    setBetting(true);
+    try {
+      await api.post('/game/bet', {
+        amount: value,
+        autoCashout: autoEnabled ? Number(autoValue) : null,
+      });
+    } catch (err) {
+      toast(err.message, 'error');
+    } finally {
+      setBetting(false);
+    }
+  };
+
+  const cashOut = () => {
+    if (!activeBet) return;
+    emit('game:cashout', activeBet.betId);
+  };
+
+  const points = useMemo(
+    () => samples.map((s, i) => `${planePosition(s).x},${planePosition(s).y}`).join(' '),
+    [samples]
+  );
+  const plane = planePosition(samples[samples.length - 1]);
+  const rotation = planeRotation(samples, phase);
+  const bank = planeBank(samples, phase);
+  const potential = activeBet ? activeBet.amount * multiplier : 0;
+
+  return (
+    <main className="aviator-page">
+      <div className="aviator-shell">
+        <div className="aviator-main">
+          <div className={`game-card phase-${phase}`}>
+            <div className="game-card-head">
+              <div className="game-title">
+                <span className="game-icon">✈️</span>
+                <div><h1>AVIATOR</h1><small>Ndege Crash Game</small></div>
+              </div>
+              <div className="round-info">
+                <span className={`phase-pill ${phase}`}>{phaseLabel(phase)}</span>
+                <span className="round-id">#{roundId?.slice(-6) || '—'}</span>
+              </div>
+            </div>
+
+            <div className="flight-area">
+              <div className="sky-grid" />
+              <div className="sky-cloud c1" /><div className="sky-cloud c2" /><div className="sky-cloud c3" />
+              <svg className="flight-svg" viewBox="0 0 1000 400" preserveAspectRatio="none">
+                <defs>
+                  <linearGradient id="trailGrad" x1="0" y1="1" x2="1" y2="0">
+                    <stop offset="0%" stopColor="#4ade80" />
+                    <stop offset="60%" stopColor="#fed800" />
+                    <stop offset="100%" stopColor="#ff6b35" />
+                  </linearGradient>
+                </defs>
+                {points && <polyline points={points} fill="none" stroke="url(#trailGrad)" strokeWidth="5" strokeLinejoin="round" strokeLinecap="round" />}
+                {crashAt && phase === 'crashed' && (
+                  <>
+                    <circle cx={plane.x} cy={plane.y} r="7" fill="#ff4444" />
+                    <text x={plane.x + 14} y={plane.y - 8} fill="#ff6b6b" fontSize="20" fontWeight="800">{crashAt}x</text>
+                  </>
+                )}
+              </svg>
+              {phase !== 'betting' && (
+                <div className="plane-wrap" style={{ left: `${(plane.x / 1000) * 100}%`, top: `${(plane.y / 400) * 100}%`, transform: `rotate(${rotation}deg) translate(-50%, -50%) rotate(${bank}deg)` }}>
+                  <span>✈️</span>
+                  {phase === 'flying' && <div className="flight-trail" />}
+                </div>
+              )}
+              {phase === 'betting' && (
+                <div className="plane-idle" style={{ transform: `rotate(${bank}deg)` }}>✈️</div>
+              )}
+
+              <div className="multiplier-display">
+                <span className={`multiplier-value ${phase}`}>{multiplier.toFixed(2)}<small>x</small></span>
+                {phase === 'betting' && <span className="next-round">NEXT ROUND IN <b>{countdown.toFixed(1)}s</b></span>}
+                {phase === 'crashed' && <span className="crashed-label">CRASHED AT {crashAt}x</span>}
+              </div>
+
+              {result && phase !== 'flying' && (
+                <div className={`result-toast ${result.type}`}>
+                  {result.type === 'won' ? (
+                    <>CASHED OUT AT {result.multiplier}x · <b>+KSh {Number(result.amount).toLocaleString('en-KE')}</b>{result.automatic ? ' (AUTO)' : ''}</>
+                  ) : (
+                    <>PLANE CRASHED AT {result.multiplier}x · BET LOST</>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div className="game-controls">
+              {phase === 'betting' && (
+                <div className="bet-panel">
+                  {activeBet ? (
+                    <div className="bet-ready">
+                      <span className="ready-check">✓</span>
+                      <div><strong>Bet placed</strong><small>KSh {Number(activeBet.amount).toLocaleString('en-KE')} · waits for take-off</small></div>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="bet-row">
+                        <div className="amount-box">
+                          <label>BET AMOUNT (KSh)</label>
+                          <input type="number" min="10" value={amount} onChange={(e) => setAmount(e.target.value)} />
+                          <div className="quick-chips">{QUICK.map((q) => <button key={q} onClick={() => setAmount(String(q))}>{q}</button>)}</div>
+                        </div>
+                        <div className="auto-box">
+                          <label className="auto-toggle">
+                            <input type="checkbox" checked={autoEnabled} onChange={(e) => setAutoEnabled(e.target.checked)} />
+                            <span>Auto cash-out</span>
+                          </label>
+                          <div className={`auto-input ${autoEnabled ? '' : 'disabled'}`}>
+                            <input type="number" min="1.1" max="30" step="0.1" value={autoValue} disabled={!autoEnabled} onChange={(e) => setAutoValue(e.target.value)} />
+                            <span>x</span>
+                          </div>
+                        </div>
+                      </div>
+                      <button className="btn-bet" onClick={placeBet} disabled={betting || !isAuthenticated}>
+                        {betting ? 'PLACING…' : isAuthenticated ? `BET KSh ${Number(amount || 0).toLocaleString('en-KE')}` : 'LOG IN TO BET'}
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
+
+              {phase === 'flying' && (
+                <div className="cashout-panel">
+                  {activeBet ? (
+                    <>
+                      <div className="cashout-info">
+                        <span>BET KSh {Number(activeBet.amount).toLocaleString('en-KE')}</span>
+                        <strong className="green">WIN KSh {Number(potential).toLocaleString('en-KE')}</strong>
+                      </div>
+                      <button className="btn-cashout" onClick={cashOut}>
+                        CASH OUT <span>{multiplier.toFixed(2)}x</span>
+                      </button>
+                    </>
+                  ) : (
+                    <div className="watch-mode">
+                      <span>{result?.type === 'won' ? '✓ Cashed out successfully' : result?.type === 'lost' ? '✕ Bet crashed — try the next round' : 'No active bet this round. Place one in the next betting phase.'}</span>
+                      <Link to="/account?tab=wallet" className="link-green">Fund wallet →</Link>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {phase === 'crashed' && (
+                <div className="waiting-panel">
+                  <span>Next round starts shortly…</span>
+                  <div className="waiting-bar"><div /></div>
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="game-below">
+            <div className="below-card">
+              <div className="below-head"><h3>RECENT ROUNDS</h3><span>Last {history.length}</span></div>
+              <div className="history-strip">
+                {history.slice(0, 12).map((h) => (
+                  <div key={h.id} className={`history-chip ${Number(h.multiplier || h.crash_multiplier) >= 2 ? 'hot' : ''}`} title={h.id}>
+                    {Number(h.multiplier || h.crash_multiplier).toFixed(2)}x
+                  </div>
+                ))}
+                {!history.length && <span className="muted">No rounds yet</span>}
+              </div>
+            </div>
+            <div className="below-card feed-card">
+              <div className="below-head"><h3>LIVE ACTIVITY</h3><span className="live-indicator">● LIVE</span></div>
+              <div className="feed-list" ref={listRef}>
+                {feed.length === 0 && <span className="muted">Bets and cash-outs will appear here…</span>}
+                {feed.map((f) => (
+                  <div key={f.id} className="feed-item">
+                    <span className="feed-avatar">{f.username?.slice(0, 1).toUpperCase()}</span>
+                    <span>
+                      {f.type === 'cashout'
+                        ? <><b>{f.username}</b> cashed out at <b className="green">{f.multiplier}x</b></>
+                        : <><b>{f.username}</b> bet <b>KSh {Number(f.amount).toLocaleString('en-KE')}</b>{f.autoCashout ? ` · auto ${f.autoCashout}x` : ''}</>}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <aside className="aviator-side">
+          <div className="side-card how-to">
+            <h3>HOW TO PLAY</h3>
+            <ol>
+              <li><span>1</span><p>Place your bet before the plane takes off.</p></li>
+              <li><span>2</span><p>The multiplier rises as the plane flies.</p></li>
+              <li><span>3</span><p>Cash out before the plane crashes to win.</p></li>
+            </ol>
+            <div className="tip">Set <b>auto cash-out</b> to lock in your win automatically at your target multiplier.</div>
+          </div>
+
+          <div className="side-card">
+            <div className="below-head"><h3>TOP WINNERS</h3><span>Today</span></div>
+            <div className="leaderboard">
+              {leaderboard.length === 0 && <span className="muted">No winners yet — be the first!</span>}
+              {leaderboard.map((row, i) => (
+                <div key={i} className="leader-row">
+                  <span className={`rank r${i + 1}`}>{i + 1}</span>
+                  <span className="leader-name">{row.username}</span>
+                  <span className="leader-win">KSh {Number(row.winnings).toLocaleString('en-KE', { maximumFractionDigits: 0 })}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="side-card wallet-mini">
+            <h3>YOUR WALLET</h3>
+            <strong>KSh {Number(balance || 0).toLocaleString('en-KE', { minimumFractionDigits: 2 })}</strong>
+            <Link to="/account?tab=wallet" className="btn-outline-yellow">DEPOSIT / WITHDRAW</Link>
+          </div>
+        </aside>
+      </div>
+    </main>
+  );
+}
+
+function phaseLabel(phase) {
+  return { betting: 'BETTING', flying: 'FLYING', crashed: 'CRASHED', waiting: 'WAITING' }[phase] || phase.toUpperCase();
+}

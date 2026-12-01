@@ -1,0 +1,31 @@
+# Dependencies
+node_modules/
+client/node_modules/
+
+# Build output
+client/dist/
+go-server/betika-server
+go-server/betika-server.exe
+go-server/ndege-server
+*.exe
+*.exe~
+*.test
+*.out
+
+# Environment
+.env
+*.env
+!.env.example
+
+# Logs & temp
+*.log
+npm-debug.log*
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Local git backup of the former go-server repo
+.git-backup-go-server/
+
+coverage/
