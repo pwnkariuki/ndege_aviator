@@ -436,23 +436,38 @@ export default function Aviator() {
             <div className="tip">Set <b>auto cash-out</b> to lock in your win automatically at your target multiplier.</div>
           </div>
 
-          <div className="side-card">
-            <div className="below-head"><h3>RECENT WINNERS</h3><span className="live-pill"><span className="lw-dot" />Live</span></div>
+          <div className="side-card winners-card">
+            <div className="below-head winners-head">
+              <h3><span className="winners-icon">🏆</span> RECENT WINNERS</h3>
+              <span className="live-pill"><span className="lw-dot" />Live</span>
+            </div>
             <div className="lw-list">
-              {simWinners.length === 0 && <span className="muted">No winners yet — be the first!</span>}
-              {simWinners.map((w, i) => (
-                <div key={w.id || i} className={`lw-row ${i === 0 ? 'lw-new' : ''}`}>
-                  <span className="lw-avatar">{String(w.name || '?').charAt(0).toUpperCase()}</span>
-                  <div className="lw-info">
-                    <b>{w.name}</b>
-                    <small>won at {Number(w.mult ?? w.multiplier ?? 1).toFixed(2)}x</small>
-                  </div>
-                  <div className="lw-amt">
-                    <strong>KSh {Number(w.payout).toLocaleString('en-KE', { maximumFractionDigits: 0 })}</strong>
-                    <small>{ago(w.at || Date.now())}</small>
-                  </div>
+              {simWinners.length === 0 && (
+                <div className="winners-empty">
+                  <span>✈️</span>
+                  <p>No winners yet — be the first to cash out!</p>
                 </div>
-              ))}
+              )}
+              {simWinners.map((w, i) => {
+                const mult = Number(w.mult ?? w.multiplier ?? 1);
+                return (
+                  <div key={w.id || i} className={`lw-row ${i === 0 ? 'lw-new' : ''} ${mult >= 5 ? 'big-win' : ''}`}>
+                    <span className="lw-rank">{i < 3 ? ['🥇', '🥈', '🥉'][i] : `#${i + 1}`}</span>
+                    <span className="lw-avatar">{String(w.name || '?').charAt(0).toUpperCase()}</span>
+                    <div className="lw-info">
+                      <b>{w.name}</b>
+                      <small>
+                        <span className="lw-mult">{mult.toFixed(2)}x</span>
+                        <span className="lw-bet"> · KSh {Number(w.bet || 0).toLocaleString('en-KE')}</span>
+                      </small>
+                    </div>
+                    <div className="lw-amt">
+                      <strong>KSh {Number(w.payout).toLocaleString('en-KE', { maximumFractionDigits: 0 })}</strong>
+                      <small className="lw-time">{ago(w.at || Date.now())}</small>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
         </aside>
