@@ -11,7 +11,7 @@ import (
 
 func (h *Handler) UserNames(c *gin.Context) {
 	names := make([]string, 0)
-	rows, err := h.Engine.DB().Query(`SELECT username FROM users ORDER BY created_at DESC LIMIT 50`)
+	rows, err := h.Engine.DB().Query(`SELECT DISTINCT username FROM users WHERE username IS NOT NULL AND username <> '' ORDER BY username LIMIT 20`)
 	if err != nil {
 		fail(c, http.StatusInternalServerError, "could not load names")
 		return

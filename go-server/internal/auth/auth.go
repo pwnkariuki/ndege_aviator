@@ -100,13 +100,21 @@ func IsSessionInvalidated(db *sql.DB, claims *Claims) bool {
 
 func Middleware(db *sql.DB, secret string) gin.HandlerFunc {
 	return func(c *gin.Context) {
+		token := ""
 		header := c.GetHeader("Authorization")
-		if !strings.HasPrefix(header, "Bearer ") {
+		if strings.HasPrefix(header, "Bearer ") {
+			token = strings.TrimSpace(strings.TrimPrefix(header, "Bearer "))
+		}
+		if token == "" {
+			if cookie, err := c.Cookie("ndege_token"); err == nil {
+				token = cookie
+			}
+		}
+		if token == "" {
 			c.JSON(http.StatusUnauthorized, gin.H{"error": "Authentication required. Please log in."})
 			c.Abort()
 			return
 		}
-		token := strings.TrimSpace(strings.TrimPrefix(header, "Bearer "))
 		if IsBlacklisted(db, token) {
 			c.JSON(http.StatusUnauthorized, gin.H{"error": "Session has been ended. Please log in again."})
 			c.Abort()

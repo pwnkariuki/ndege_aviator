@@ -1,13 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { api, getToken, onTokenChange, setToken } from '../api';
-import { emit, close as closeSocket } from '../socket';
+import { api } from '../api';
+import { emit, close as closeSocket, connect as connectSocket } from '../socket';
 
 const AppContext = createContext(null);
 
 export function AppProvider({ children }) {
-  const [user, setUser] = useState(null);
+    const [user, setUser] = useState(null);
   const [balance, setBalance] = useState(0);
-  const [token, setLocalToken] = useState(getToken());
   const [loading, setLoading] = useState(true);
   const [toasts, setToasts] = useState([]);
 
@@ -21,14 +20,8 @@ export function AppProvider({ children }) {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  useEffect(() => onTokenChange((next) => setLocalToken(next)), []);
-
-  useEffect(() => {
+    useEffect(() => {
     let active = true;
-    if (!getToken()) {
-      setLoading(false);
-      return () => { active = false; };
-    }
     api.get('/auth/me')
       .then((data) => {
         if (!active) return;
@@ -37,17 +30,14 @@ export function AppProvider({ children }) {
       })
       .catch(() => {
         if (!active) return;
-        setToken(null);
+        setUser(null);
+        setBalance(0);
       })
       .finally(() => {
         if (active) setLoading(false);
       });
     return () => { active = false; };
   }, []);
-
-  useEffect(() => {
-    if (token) emit('auth', token);
-  }, [token, user]);
 
   const refreshBalance = useCallback(async () => {
     try {
@@ -63,20 +53,20 @@ export function AppProvider({ children }) {
 
   const login = useCallback(async (identifier, password) => {
     const data = await api.post('/auth/login', { identifier, password });
-    setToken(data.token);
     setUser(data.user);
     setBalance(data.balance);
-    emit('auth', data.token);
+    closeSocket();
+    setTimeout(() => connectSocket(), 50);
     toast(`Welcome back, ${data.user.username}!`, 'success');
     return data;
   }, [toast]);
 
   const register = useCallback(async (payload) => {
     const data = await api.post('/auth/register', payload);
-    setToken(data.token);
     setUser(data.user);
     setBalance(data.balance);
-    emit('auth', data.token);
+    closeSocket();
+    setTimeout(() => connectSocket(), 50);
     toast('Account created. KSh 500 welcome bonus credited!', 'success');
     return data;
   }, [toast]);
@@ -87,16 +77,14 @@ export function AppProvider({ children }) {
     } catch (_) {
       // still log out locally
     }
-    setToken(null);
     setUser(null);
     setBalance(0);
     closeSocket();
     toast('You have been logged out.', 'info');
   }, [toast]);
 
-  const value = {
+    const value = {
     user,
-    token,
     balance,
     loading,
     toasts,
@@ -107,7 +95,7 @@ export function AppProvider({ children }) {
     logout,
     refreshBalance,
     setBalance,
-    isAuthenticated: Boolean(token && user),
+        isAuthenticated: Boolean(user),
   };
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

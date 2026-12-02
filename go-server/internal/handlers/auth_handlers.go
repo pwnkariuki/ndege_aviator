@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"ndege/internal/auth"
@@ -20,6 +21,16 @@ type registerRequest struct {
 	Password string `json:"password"`
 }
 
+type loginAttemptState struct {
+	failures    int
+	lockedUntil time.Time
+}
+
+var (
+	loginMu       sync.Mutex
+	loginAttempts = make(map[string]*loginAttemptState)
+)
+
 func (h *Handler) Register(c *gin.Context) {
 	var req registerRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -28,12 +39,12 @@ func (h *Handler) Register(c *gin.Context) {
 	}
 	phone := strings.TrimSpace(req.Phone)
 	name := strings.TrimSpace(req.Name)
-	if !isValidPhone(phone) {
+	if !isValidPhone(phone) || len(phone) > 20 {
 		fail(c, http.StatusBadRequest, "enter a valid phone number")
 		return
 	}
-	if len(name) < 2 {
-		fail(c, http.StatusBadRequest, "name must be at least 2 characters")
+	if len(name) < 2 || len(name) > 50 {
+		fail(c, http.StatusBadRequest, "name must be 2-50 characters")
 		return
 	}
 	if err := validatePassword(req.Password); err != nil {
@@ -88,7 +99,8 @@ func (h *Handler) Register(c *gin.Context) {
 		fail(c, http.StatusInternalServerError, "could not create token")
 		return
 	}
-	_ = expires
+	c.SetSameSite(http.SameSiteLaxMode)
+	c.SetCookie("ndege_token", token, int(time.Until(expires).Seconds()), "/", "", h.Cfg.CookieSecure, true)
 	var user models.User
 	var phoneNull sql.NullString
 	_ = h.Engine.DB().QueryRow(`
@@ -117,6 +129,15 @@ func (h *Handler) Login(c *gin.Context) {
 		fail(c, http.StatusBadRequest, "email/username and password are required")
 		return
 	}
+	key := strings.ToLower(strings.TrimSpace(req.Identifier))
+	loginMu.Lock()
+	if st, ok := loginAttempts[key]; ok && time.Now().Before(st.lockedUntil) {
+		loginMu.Unlock()
+		fail(c, http.StatusTooManyRequests, "too many failed attempts, try again later")
+		return
+	}
+	loginMu.Unlock()
+
 	var user models.User
 	var phone sql.NullString
 	err := h.Engine.DB().QueryRow(`
@@ -126,13 +147,18 @@ func (h *Handler) Login(c *gin.Context) {
 		&user.IsAdmin, &user.CreatedAt, &user.LastLoginAt,
 	)
 	if err != nil {
+		recordLoginFailure(key)
 		fail(c, http.StatusUnauthorized, "invalid credentials")
 		return
 	}
 	if bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(req.Password)) != nil {
+		recordLoginFailure(key)
 		fail(c, http.StatusUnauthorized, "invalid credentials")
 		return
 	}
+	loginMu.Lock()
+	delete(loginAttempts, key)
+	loginMu.Unlock()
 	if _, err := h.Engine.DB().Exec(`UPDATE users SET last_login_at = NOW() WHERE id = $1`, user.ID); err != nil {
 		fail(c, http.StatusInternalServerError, "could not update session")
 		return
@@ -142,7 +168,8 @@ func (h *Handler) Login(c *gin.Context) {
 		fail(c, http.StatusInternalServerError, "could not create token")
 		return
 	}
-	_ = expires
+	c.SetSameSite(http.SameSiteLaxMode)
+	c.SetCookie("ndege_token", token, int(time.Until(expires).Seconds()), "/", "", h.Cfg.CookieSecure, true)
 	c.JSON(http.StatusOK, gin.H{
 		"message": "Welcome back.",
 		"token":   token,
@@ -182,6 +209,8 @@ func (h *Handler) Logout(c *gin.Context) {
 			return
 		}
 	}
+	c.SetSameSite(http.SameSiteLaxMode)
+	c.SetCookie("ndege_token", "", -1, "/", "", h.Cfg.CookieSecure, true)
 	c.JSON(http.StatusOK, gin.H{"message": "logged out successfully"})
 }
 
@@ -217,4 +246,19 @@ func (h *Handler) ChangePassword(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"message": "password changed successfully"})
+}
+
+func recordLoginFailure(key string) {
+	loginMu.Lock()
+	defer loginMu.Unlock()
+	st := loginAttempts[key]
+	if st == nil {
+		st = &loginAttemptState{}
+		loginAttempts[key] = st
+	}
+	st.failures++
+	if st.failures >= 5 {
+		st.lockedUntil = time.Now().Add(15 * time.Minute)
+		st.failures = 0
+	}
 }

@@ -237,6 +237,9 @@ func (h *Hub) Serve(c *gin.Context) {
 		hub:  h,
 	}
 	h.register <- client
+	if cookie, err := c.Request.Cookie("ndege_token"); err == nil && cookie.Value != "" && h.OnAuth != nil {
+		h.OnAuth(client, cookie.Value)
+	}
 	go h.writePump(client)
 	h.readPump(client)
 }

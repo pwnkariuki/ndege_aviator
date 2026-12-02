@@ -51,6 +51,9 @@ func validatePassword(value string) error {
 	if len(value) < 8 {
 		return errors.New("password must be at least 8 characters long")
 	}
+	if len(value) > 72 {
+		return errors.New("password must be at most 72 characters long")
+	}
 	hasLetter, hasDigit := false, false
 	for _, r := range value {
 		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') {

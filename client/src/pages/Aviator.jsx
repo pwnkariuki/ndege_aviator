@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api, getToken } from '../api';
+import { api } from '../api';
 import { emit, on, off } from '../socket';
 import { useApp } from '../context/AppContext';
 
@@ -104,7 +104,6 @@ export default function Aviator() {
 
   useEffect(() => {
     loadSideData();
-    if (getToken()) emit('auth', getToken());
     emit('game:requeststate');
   }, [loadSideData]);
 

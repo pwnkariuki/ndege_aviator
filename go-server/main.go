@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"sync"
@@ -25,6 +26,9 @@ import (
 
 func main() {
 	cfg := config.Load()
+	if cfg.Env == "production" && (cfg.JWTSecret == "ndege-dev-secret-change-me-in-production" || len(cfg.JWTSecret) < 32) {
+		panic("JWT_SECRET must be set to a strong (>=32 char) value in production")
+	}
 	startedAt := time.Now()
 
 	db, err := database.Connect(cfg)
@@ -36,6 +40,19 @@ func main() {
 	}
 
 	hub := ws.NewHub()
+	hub.Upgrader.CheckOrigin = func(r *http.Request) bool {
+		origin := r.Header.Get("Origin")
+		if origin == "" {
+			return true
+		}
+		if origin == cfg.ClientURL {
+			return true
+		}
+		if u, err := url.Parse(origin); err == nil && u.Host != "" && u.Host == r.Host {
+			return true
+		}
+		return false
+	}
 	go hub.Run()
 
 	engine := game.New(db, hub, cfg)
@@ -98,10 +115,30 @@ func main() {
 
 	// CORS middleware
 	r.Use(cors.New(cors.Config{
-		AllowOrigins: []string{cfg.ClientURL},
-		AllowMethods: []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
-		AllowHeaders: []string{"Content-Type", "Authorization"},
+		AllowOrigins:     []string{cfg.ClientURL},
+		AllowMethods:     []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
+		AllowHeaders:     []string{"Content-Type", "Authorization"},
+		AllowCredentials: true,
 	}))
+
+	// Security headers
+	r.Use(func(c *gin.Context) {
+		c.Header("X-Content-Type-Options", "nosniff")
+		c.Header("X-Frame-Options", "DENY")
+		c.Header("Referrer-Policy", "strict-origin-when-cross-origin")
+		c.Header("Permissions-Policy", "geolocation=(), microphone=(), camera=()")
+		if cfg.CookieSecure {
+			c.Header("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+		}
+		c.Header("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' ws: wss:; frame-ancestors 'none'; base-uri 'self';")
+		c.Next()
+	})
+
+	// Limit request body size
+	r.Use(func(c *gin.Context) {
+		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 1<<20)
+		c.Next()
+	})
 
 	// Per-IP rate limiting middleware
 	type clientRateLimiter struct {

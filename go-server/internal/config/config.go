@@ -8,25 +8,26 @@ import (
 )
 
 type Config struct {
-	Port       string
-	Env        string
-	JWTSecret  string
-	JWTExpiry  string
-	ClientURL  string
-	BettingMS  int
-	RestartMS  int
-	DBHost     string
-	DBPort     int
-	DBUser     string
-	DBPassword string
-	DBName     string
+	Port         string
+	Env          string
+	JWTSecret    string
+	JWTExpiry    string
+	ClientURL    string
+	CookieSecure bool
+	BettingMS    int
+	RestartMS    int
+	DBHost       string
+	DBPort       int
+	DBUser       string
+	DBPassword   string
+	DBName       string
 }
 
 func Load() Config {
 	_ = godotenv.Load("../.env")
 	_ = godotenv.Load(".env")
 
-	return Config{
+	cfg := Config{
 		Port:       env("PORT", "4000"),
 		Env:        env("NODE_ENV", "development"),
 		JWTSecret:  env("JWT_SECRET", "ndege-dev-secret-change-me-in-production"),
@@ -40,6 +41,12 @@ func Load() Config {
 		DBPassword: env("DB_PASSWORD", "ndege_secret"),
 		DBName:     env("DB_NAME", "ndege"),
 	}
+	if v := os.Getenv("COOKIE_SECURE"); v != "" {
+		cfg.CookieSecure = v == "true" || v == "1"
+	} else {
+		cfg.CookieSecure = cfg.Env == "production"
+	}
+	return cfg
 }
 
 func env(key, fallback string) string {
