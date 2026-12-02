@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { api, getToken } from '../api';
 import { emit, on, off } from '../socket';
 import { useApp } from '../context/AppContext';
+import LiveWinners from '../components/LiveWinners';
 
 const QUICK = [50, 100, 200, 500, 1000];
 const MAX_SAMPLES = 340;
@@ -445,6 +446,7 @@ export default function Aviator() {
           </div>
         </aside>
       </div>
+      <LiveWinners />
     </main>
   );
 }
