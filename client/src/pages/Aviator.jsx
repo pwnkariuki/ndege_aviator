@@ -60,7 +60,6 @@ export default function Aviator() {
   const [bettingEndsAt, setBettingEndsAt] = useState(0);
   const [countdown, setCountdown] = useState(0);
   const [amount, setAmount] = useState('100');
-  const [autoEnabled, setAutoEnabled] = useState(false);
   const [autoValue, setAutoValue] = useState('2.00');
   const [activeBet, setActiveBet] = useState(null);
   const [result, setResult] = useState(null);
@@ -169,6 +168,7 @@ export default function Aviator() {
 
     const onBetAccepted = (d) => {
       setActiveBet({ betId: d.betId, amount: d.amount });
+      refreshBalance();
       toast(`Bet placed · KSh ${Number(d.amount).toLocaleString('en-KE')}`, 'success');
     };
 
@@ -237,15 +237,17 @@ export default function Aviator() {
     const value = Number(amount);
     if (!value || value < 10) return toast('Minimum bet is KSh 10.', 'error');
     if (value > balance) return toast('Insufficient balance.', 'error');
-    if (autoEnabled && (Number(autoValue) < 1.1 || Number(autoValue) > 30)) {
+    const auto = autoValue ? Number(autoValue) : null;
+    if (auto !== null && (auto < 1.1 || auto > 30)) {
       return toast('Auto cash-out must be between 1.10x and 30x.', 'error');
     }
     setBetting(true);
     try {
       const res = await api.post('/game/bet', {
         amount: value,
-        autoCashout: autoEnabled ? Number(autoValue) : null,
+        autoCashout: auto,
       });
+      refreshBalance();
       if (res?.queued) toast('Bet queued for the next round.', 'info');
     } catch (err) {
       toast(err.message, 'error');
@@ -343,15 +345,9 @@ export default function Aviator() {
 
             <div className="game-controls">
               {activeBet && phase === 'flying' && (
-                <div className="cashout-panel">
-                  <div className="cashout-info">
-                    <span>BET KSh {Number(activeBet.amount).toLocaleString('en-KE')}</span>
-                    <strong className="green">WIN KSh {Number(potential).toLocaleString('en-KE')}</strong>
-                  </div>
-                  <button className="btn-cashout" onClick={cashOut}>
-                    CASH OUT KSh {Number(potential).toLocaleString('en-KE')} <span>{multiplier.toFixed(2)}x</span>
-                  </button>
-                </div>
+                <button className="btn-cashout" onClick={cashOut}>
+                  CASH OUT KSh {Number(potential).toLocaleString('en-KE')} <span>{multiplier.toFixed(2)}x</span>
+                </button>
               )}
 
               {activeBet && phase !== 'flying' && (
@@ -363,7 +359,7 @@ export default function Aviator() {
                 </div>
               )}
 
-              {!activeBet && (
+              {(!activeBet || phase === 'flying' || phase === 'crashed') && (
                 <div className="bet-panel">
                   <div className="bet-row">
                     <div className="amount-box">
@@ -372,14 +368,12 @@ export default function Aviator() {
                       <div className="quick-chips">{QUICK.map((q) => <button key={q} onClick={() => setAmount(String(q))}>{q}</button>)}</div>
                     </div>
                     <div className="auto-box">
-                      <label className="auto-toggle">
-                        <input type="checkbox" checked={autoEnabled} onChange={(e) => setAutoEnabled(e.target.checked)} />
-                        <span>Auto cash-out</span>
-                      </label>
-                      <div className={`auto-input ${autoEnabled ? '' : 'disabled'}`}>
-                        <input type="number" min="1.1" max="30" step="0.1" value={autoValue} disabled={!autoEnabled} onChange={(e) => setAutoValue(e.target.value)} />
+                      <label>Auto cash-out (x)</label>
+                      <div className="auto-input">
+                        <input type="number" min="1.1" max="30" step="0.1" value={autoValue} placeholder="off" onChange={(e) => setAutoValue(e.target.value)} />
                         <span>x</span>
                       </div>
+                      <small className="muted">Leave empty to disable.</small>
                     </div>
                   </div>
                   {phase !== 'betting' && <div className="bet-note">Bet will be placed for the next round.</div>}
