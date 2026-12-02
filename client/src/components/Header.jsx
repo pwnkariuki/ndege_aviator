@@ -8,7 +8,7 @@ const NAV = [
 
 export function Logo() {
   return (
-    <Link to="/" className="brand" aria-label="Betika home">
+    <Link to="/" className="brand" aria-label="Ndege home">
       <span className="brand-mark">
         <span className="brand-mark-wing" />
       </span>

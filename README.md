@@ -1,6 +1,6 @@
 # ndege-aviator-clone
 
-A Betika-inspired betting platform clone with modern stack, focused on the Aviator crash game. Built with Go (Gin), PostgreSQL, React + Vite, and Docker Compose.
+An Aviator-focused betting platform demo with modern stack, built with Go (Gin), PostgreSQL, React + Vite, and Docker Compose.
 
 ## 🟢 Live Demo
 
@@ -324,7 +324,7 @@ Test categories (via `internal/game/*_test.go`):
 ## ⚠️ Known / Edge Cases
 
 - **Stray Vite dev server:** If you previously ran `npm run dev` inside `client/`, a `node` process may bind to `[::1]:5173`, shadowing the Docker nginx container. Kill it (`kill <pid>`) and `docker compose up -d` to reset.
-- **Port 4000 conflict:** The native `betika-server.exe` from earlier runs may still occupy port 4000. Ensure Docker Compose is the sole user of that port, or kill the native process first.
+- **Port 4000 conflict:** A native server binary from earlier runs may still occupy port 4000. Ensure Docker Compose is the sole user of that port, or kill the native process first.
 - **JWT secret:** Change `ndege-dev-secret-change-me-in-production` before any production deployment. The env var `JWT_SECRET` must match on client and server.
 - **Rate limiting:** 10 requests/second per IP, burst 20. Triggered `429 Too Many Requests` if exceeded.
 - **Welcome bonus:** New accounts receive KSh 500 credited instantly (recorded as a `bonus` transaction type).
@@ -335,8 +335,8 @@ Test categories (via `internal/game/*_test.go`):
 
 ## 🙏 Credits & Trademark Notice
 
-- **Ndege** = Swahili for "bird" / "plane" — chosen to avoid the "Betika" trademark while keeping the Aviator theme.
-- This is a **demo clone for educational purposes**. No affiliation with the real Betika Kenya.
+- **Ndege** = Swahili for "bird" / "plane".
+- This is a **demo project for educational purposes**.
 - Aviator game logic is a provably-fair crash simulator; the crash point is deterministic per round seeded at round creation.
 - Google Sans font loaded from `fonts.googleapis.com`.
 

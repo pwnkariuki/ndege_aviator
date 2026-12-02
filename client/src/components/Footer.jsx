@@ -12,7 +12,7 @@ export default function Footer() {
           </div>
         </div>
         <div className="footer-col">
-          <h4>BETIKA</h4>
+          <h4>NDEGE</h4>
           <Link to="/aviator">Play Aviator</Link>
           <Link to="/account">My Account</Link>
         </div>
@@ -32,7 +32,7 @@ export default function Footer() {
         </div>
       </div>
       <div className="footer-bottom">
-        <span>© {new Date().getFullYear()} Betika clone. Demo project.</span>
+        <span>© {new Date().getFullYear()} Ndege. Demo project.</span>
         <span>Terms · Privacy · Cookies</span>
       </div>
     </footer>

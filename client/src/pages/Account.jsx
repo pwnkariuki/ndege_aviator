@@ -117,7 +117,7 @@ export default function Account() {
               <div className="wallet-grid">
                 <div className="wallet-card">
                   <div className="wallet-card-head deposit"><span>↓</span><h3>DEPOSIT</h3></div>
-                  <p>Add money to your Betika wallet instantly.</p>
+                  <p>Add money to your Ndege wallet instantly.</p>
                   <label>Amount (KSh)<input type="number" min="1" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
                   <div className="presets">{PRESETS.map((p) => <button key={p} onClick={() => setAmount(String(p))}>{p}</button>)}</div>
                   <button className="btn-deposit-full" disabled={busy} onClick={() => moveMoney('deposit')}>
