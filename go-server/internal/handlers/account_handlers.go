@@ -203,7 +203,7 @@ func (h *Handler) Transactions(c *gin.Context) {
 		return
 	}
 	defer rows.Close()
-	var transactions []map[string]interface{}
+	transactions := make([]map[string]interface{}, 0)
 	for rows.Next() {
 		var id int64
 		var typ, status, reference, description string
@@ -244,7 +244,7 @@ func (h *Handler) Bets(c *gin.Context) {
 		return
 	}
 	defer rows.Close()
-	var bets []map[string]interface{}
+	bets := make([]map[string]interface{}, 0)
 	for rows.Next() {
 		var id int64
 		var roundID, status string

@@ -21,7 +21,7 @@ func (h *Handler) GameHistory(c *gin.Context) {
 		return
 	}
 	defer rows.Close()
-	var history []map[string]interface{}
+	history := make([]map[string]interface{}, 0)
 	for rows.Next() {
 		var id string
 		var crash float64
@@ -58,7 +58,7 @@ func (h *Handler) Leaderboard(c *gin.Context) {
 		return
 	}
 	defer rows.Close()
-	var leaderboard []map[string]interface{}
+	leaderboard := make([]map[string]interface{}, 0)
 	for rows.Next() {
 		var name string
 		var bets int

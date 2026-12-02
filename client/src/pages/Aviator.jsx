@@ -72,8 +72,8 @@ export default function Aviator() {
   const loadSideData = useCallback(async () => {
     try {
       const [hist, board] = await Promise.all([api.get('/game/history'), api.get('/game/leaderboard')]);
-      setHistory(hist.history);
-      setLeaderboard(board.leaderboard);
+      setHistory(hist.history || []);
+      setLeaderboard(board.leaderboard || []);
     } catch (err) {
       toast(err.message, 'error');
     }

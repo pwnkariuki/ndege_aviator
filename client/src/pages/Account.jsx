@@ -21,10 +21,10 @@ export default function Account() {
     try {
       if (tab === 'transactions') {
         const data = await api.get('/account/transactions?limit=50');
-        setTransactions(data.transactions);
+        setTransactions(data.transactions || []);
       } else if (tab === 'bets') {
         const [b, s] = await Promise.all([api.get('/account/bets?limit=50'), api.get('/account/stats')]);
-        setBets(b.bets);
+        setBets(b.bets || []);
         setStats(s);
       } else if (tab === 'overview') {
         const s = await api.get('/account/stats');
