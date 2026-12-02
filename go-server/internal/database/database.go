@@ -48,10 +48,21 @@ func Migrate(db *sql.DB) error {
 			migrationsDir = "migrations"
 		}
 	}
-	schema, err := os.ReadFile(filepath.Join(migrationsDir, "001_init.sql"))
+	entries, err := os.ReadDir(migrationsDir)
 	if err != nil {
 		return err
 	}
-	_, err = db.Exec(string(schema))
-	return err
+	for _, entry := range entries {
+		if entry.IsDir() || filepath.Ext(entry.Name()) != ".sql" {
+			continue
+		}
+		schema, err := os.ReadFile(filepath.Join(migrationsDir, entry.Name()))
+		if err != nil {
+			return err
+		}
+		if _, err := db.Exec(string(schema)); err != nil {
+			return fmt.Errorf("migration %s: %w", entry.Name(), err)
+		}
+	}
+	return nil
 }

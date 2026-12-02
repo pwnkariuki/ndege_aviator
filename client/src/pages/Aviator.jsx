@@ -49,6 +49,21 @@ function planeBank(samples, phase) {
   return Math.max(-12, Math.min(12, delta * 2));
 }
 
+function ago(ms) {
+  const s = Math.max(1, Math.round((Date.now() - ms) / 1000));
+  if (s < 60) return `${s}s ago`;
+  return `${Math.floor(s / 60)}m ago`;
+}
+
+function makeWin(pool) {
+  const names = pool && pool.length ? pool : KENYAN_NAMES;
+  const name = names[Math.floor(Math.random() * names.length)];
+  const bet = [50, 100, 200, 300, 500, 1000][Math.floor(Math.random() * 6)];
+  const mult = +(1.2 + Math.random() * 18.8).toFixed(2);
+  const payout = Math.round(bet * mult);
+  return { id: `${Date.now()}-${Math.random()}`, name, bet, mult, payout, at: Date.now() };
+}
+
 export default function Aviator() {
   const { isAuthenticated, user, balance, toast, refreshBalance } = useApp();
   const [phase, setPhase] = useState('waiting');
@@ -65,16 +80,23 @@ export default function Aviator() {
   const [result, setResult] = useState(null);
   const [feed, setFeed] = useState([]);
   const [leaderboard, setLeaderboard] = useState([]);
-  const [simWinners, setSimWinners] = useState([]);
+  const [namePool, setNamePool] = useState([]);
+  const [simWinners, setSimWinners] = useState(() => Array.from({ length: 4 }, () => makeWin()).map((w, i) => ({ ...w, at: Date.now() - (i + 1) * 45000 })));
+
   const [betting, setBetting] = useState(false);
   const startRef = useRef(0);
   const listRef = useRef(null);
 
   const loadSideData = useCallback(async () => {
     try {
-      const [hist, board] = await Promise.all([api.get('/game/history'), api.get('/game/leaderboard')]);
+      const [hist, board, namesRes] = await Promise.all([
+        api.get('/game/history'),
+        api.get('/game/leaderboard'),
+        api.get('/game/names').catch(() => ({ names: [] })),
+      ]);
       setHistory(hist.history || []);
       setLeaderboard(board.leaderboard || []);
+      setNamePool(namesRes.names || []);
     } catch (err) {
       toast(err.message, 'error');
     }
@@ -148,14 +170,18 @@ export default function Aviator() {
         const newWins = Array.from({ length: count }, () => {
           const mult = Math.max(1.01, 1.01 + Math.random() * (crash - 1.01) * 0.92);
           const bet = [50, 100, 200, 300, 500, 1000][Math.floor(Math.random() * 6)];
+          const names = namePool.length ? namePool : KENYAN_NAMES;
+          const name = names[Math.floor(Math.random() * names.length)];
           return {
-            username: KENYAN_NAMES[Math.floor(Math.random() * KENYAN_NAMES.length)],
-            multiplier: Number(mult.toFixed(2)),
+            name,
+            bet,
+            mult: Number(mult.toFixed(2)),
             payout: Math.round(bet * mult),
+            at: Date.now(),
             id: `${Date.now()}-${Math.random()}`,
           };
         });
-        setSimWinners((prev) => [...newWins, ...prev].slice(0, 10));
+        setSimWinners((prev) => [...newWins, ...prev].slice(0, 12));
       }
       setActiveBet((bet) => {
         if (bet) {
@@ -218,7 +244,7 @@ export default function Aviator() {
       off('game:authenticated', onAuth);
       off('game:error', onError);
     };
-  }, [roundId, loadSideData, refreshBalance, toast]);
+  }, [roundId, loadSideData, refreshBalance, toast, namePool]);
 
   useEffect(() => {
     if (phase !== 'betting' || !bettingEndsAt) return undefined;
@@ -227,6 +253,11 @@ export default function Aviator() {
     }, 100);
     return () => clearInterval(id);
   }, [phase, bettingEndsAt]);
+
+  useEffect(() => {
+    const id = setInterval(() => setSimWinners((w) => [...w]), 1000);
+    return () => clearInterval(id);
+  }, []);
 
   useEffect(() => {
     if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight;
@@ -407,13 +438,20 @@ export default function Aviator() {
           </div>
 
           <div className="side-card">
-            <div className="below-head"><h3>RECENT WINNERS</h3><span>Live</span></div>
-            <div className="leaderboard">
+            <div className="below-head"><h3>RECENT WINNERS</h3><span className="live-pill"><span className="lw-dot" />Live</span></div>
+            <div className="lw-list">
               {simWinners.length === 0 && <span className="muted">No winners yet — be the first!</span>}
               {simWinners.map((w, i) => (
-                <div key={w.id || i} className="leader-row">
-                  <span className="leader-name">{w.username}</span>
-                  <span className="leader-win">{Number(w.multiplier).toFixed(2)}x · KSh {Number(w.payout).toLocaleString('en-KE', { maximumFractionDigits: 0 })}</span>
+                <div key={w.id || i} className={`lw-row ${i === 0 ? 'lw-new' : ''}`}>
+                  <span className="lw-avatar">{String(w.name || '?').charAt(0).toUpperCase()}</span>
+                  <div className="lw-info">
+                    <b>{w.name}</b>
+                    <small>won at {Number(w.mult ?? w.multiplier ?? 1).toFixed(2)}x</small>
+                  </div>
+                  <div className="lw-amt">
+                    <strong>KSh {Number(w.payout).toLocaleString('en-KE', { maximumFractionDigits: 0 })}</strong>
+                    <small>{ago(w.at || Date.now())}</small>
+                  </div>
                 </div>
               ))}
             </div>

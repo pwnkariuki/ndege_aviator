@@ -1,8 +1,8 @@
 CREATE TABLE IF NOT EXISTS users (
   id            SERIAL PRIMARY KEY,
   email         TEXT NOT NULL UNIQUE,
-  username      TEXT NOT NULL UNIQUE,
-  phone         TEXT,
+  username      TEXT NOT NULL,
+  phone         TEXT UNIQUE,
   password_hash TEXT NOT NULL,
   balance       NUMERIC(14, 2) NOT NULL DEFAULT 0 CHECK (balance >= 0),
   is_admin      BOOLEAN NOT NULL DEFAULT FALSE,

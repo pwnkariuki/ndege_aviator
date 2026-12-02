@@ -2,11 +2,29 @@ package handlers
 
 import (
 	"net/http"
+	"strings"
 
 	"ndege/internal/auth"
 
 	"github.com/gin-gonic/gin"
 )
+
+func (h *Handler) UserNames(c *gin.Context) {
+	names := make([]string, 0)
+	rows, err := h.Engine.DB().Query(`SELECT username FROM users ORDER BY created_at DESC LIMIT 50`)
+	if err != nil {
+		fail(c, http.StatusInternalServerError, "could not load names")
+		return
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err == nil && strings.TrimSpace(name) != "" {
+			names = append(names, name)
+		}
+	}
+	c.JSON(http.StatusOK, gin.H{"names": names})
+}
 
 func (h *Handler) GameState(c *gin.Context) {
 	c.JSON(http.StatusOK, h.Engine.PublicState())
@@ -114,7 +132,7 @@ func (h *Handler) PlaceBet(c *gin.Context) {
 		return
 	}
 	var req struct {
-		Amount      float64   `json:"amount"`
+		Amount      float64  `json:"amount"`
 		AutoCashout *float64 `json:"autoCashout"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {

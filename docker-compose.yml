@@ -41,6 +41,8 @@ services:
       - DB_PASSWORD=ndege_secret
       - DB_NAME=ndege
       - CLIENT_URL=http://localhost:5173
+      - BETTING_MS=5000
+      - RESTART_MS=4000
       - MIGRATIONS_DIR=/app/migrations
     volumes:
       - ./go-server/migrations:/app/migrations:ro

@@ -14,11 +14,11 @@ import (
 const tickInterval = 80 * time.Millisecond
 
 var (
-	ErrNotBetting   = errors.New("betting is closed for this round. Wait for the next round")
-	ErrNotFlying    = errors.New("the plane is not flying. Cash out during the flight")
-	ErrBetNotFound  = errors.New("active bet not found")
-	ErrAlreadyDone  = errors.New("this bet has already been cashed out")
-	ErrBalance      = errors.New("insufficient balance to place this bet")
+	ErrNotBetting  = errors.New("betting is closed for this round. Wait for the next round")
+	ErrNotFlying   = errors.New("the plane is not flying. Cash out during the flight")
+	ErrBetNotFound = errors.New("active bet not found")
+	ErrAlreadyDone = errors.New("this bet has already been cashed out")
+	ErrBalance     = errors.New("insufficient balance to place this bet")
 )
 
 type Bet struct {
@@ -317,9 +317,9 @@ func (e *Engine) crash(round *Round) {
 	e.mu.Unlock()
 
 	e.hub.Broadcast("round:crashed", map[string]any{
-		"roundId":        round.ID,
+		"roundId":         round.ID,
 		"crashMultiplier": round.CrashPoint,
-		"history":        e.PublicState().History,
+		"history":         e.PublicState().History,
 	})
 
 	go func() {

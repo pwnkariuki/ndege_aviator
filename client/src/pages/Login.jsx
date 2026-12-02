@@ -41,11 +41,11 @@ export default function Login() {
 
           <form onSubmit={submit} className="auth-form">
             <label>
-              <span>Email or Username</span>
+              <span>Phone number or name</span>
               <input
                 type="text"
                 autoComplete="username"
-                placeholder="e.g. testuser"
+                placeholder="07XXXXXXXX or your name"
                 value={form.identifier}
                 onChange={(e) => setForm({ ...form, identifier: e.target.value })}
                 required

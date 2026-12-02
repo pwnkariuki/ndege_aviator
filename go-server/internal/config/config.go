@@ -8,18 +8,18 @@ import (
 )
 
 type Config struct {
-	Port        string
-	Env         string
-	JWTSecret   string
-	JWTExpiry   string
-	ClientURL   string
-	BettingMS   int
-	RestartMS   int
-	DBHost      string
-	DBPort      int
-	DBUser      string
-	DBPassword  string
-	DBName      string
+	Port       string
+	Env        string
+	JWTSecret  string
+	JWTExpiry  string
+	ClientURL  string
+	BettingMS  int
+	RestartMS  int
+	DBHost     string
+	DBPort     int
+	DBUser     string
+	DBPassword string
+	DBName     string
 }
 
 func Load() Config {
@@ -32,7 +32,7 @@ func Load() Config {
 		JWTSecret:  env("JWT_SECRET", "ndege-dev-secret-change-me-in-production"),
 		JWTExpiry:  env("JWT_EXPIRES_IN", "7d"),
 		ClientURL:  env("CLIENT_URL", "http://localhost:5173"),
-		BettingMS:  envInt("BETTING_MS", 8000),
+		BettingMS:  envInt("BETTING_MS", 5000),
 		RestartMS:  envInt("RESTART_MS", 4000),
 		DBHost:     env("DB_HOST", "127.0.0.1"),
 		DBPort:     envInt("DB_PORT", 5433),

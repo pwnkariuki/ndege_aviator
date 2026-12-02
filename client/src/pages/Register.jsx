@@ -6,7 +6,7 @@ import { Logo } from '../components/Header';
 export default function Register() {
   const { register } = useApp();
   const navigate = useNavigate();
-  const [form, setForm] = useState({ username: '', email: '', phone: '', password: '', confirm: '' });
+  const [form, setForm] = useState({ name: '', phone: '', password: '', confirm: '' });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [agreed, setAgreed] = useState(true);
@@ -25,8 +25,7 @@ export default function Register() {
     setBusy(true);
     try {
       await register({
-        username: form.username.trim(),
-        email: form.email.trim(),
+        name: form.name.trim(),
         phone: form.phone.trim(),
         password: form.password,
       });
@@ -52,33 +51,24 @@ export default function Register() {
 
           <form onSubmit={submit} className="auth-form">
             <label>
-              <span>Username</span>
+              <span>Name</span>
               <input
                 type="text"
-                placeholder="Choose a username"
-                value={form.username}
-                onChange={(e) => setForm({ ...form, username: e.target.value })}
-                minLength={3}
+                placeholder="Your name"
+                value={form.name}
+                onChange={(e) => setForm({ ...form, name: e.target.value })}
+                minLength={2}
                 required
               />
             </label>
             <label>
-              <span>Email address</span>
-              <input
-                type="email"
-                placeholder="you@example.com"
-                value={form.email}
-                onChange={(e) => setForm({ ...form, email: e.target.value })}
-                required
-              />
-            </label>
-            <label>
-              <span>Phone number <em>(optional)</em></span>
+              <span>Phone number</span>
               <input
                 type="tel"
                 placeholder="07XXXXXXXX"
                 value={form.phone}
                 onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                required
               />
             </label>
             <div className="form-grid-2">

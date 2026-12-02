@@ -142,3 +142,21 @@
   .cashout-panel { flex-direction: column; align-items: stretch; }
   .btn-cashout { justify-content: center; }
 }
+
+/* Live winners panel (lively) */
+.below-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.below-head h3 { margin: 0; }
+.live-pill { display: inline-flex; align-items: center; gap: 6px; color: #a3e635; font-size: 10px; font-weight: 700; letter-spacing: .08em; }
+.lw-dot { width: 8px; height: 8px; border-radius: 50%; background: #ff6b6b; box-shadow: 0 0 8px #ff6b6b; animation: lwPulse 1.2s ease-in-out infinite; display: inline-block; }
+.lw-list { display: flex; flex-direction: column; gap: 4px; max-height: 320px; overflow: auto; padding-right: 2px; }
+.lw-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; font-size: 11px; color: #a7b9cd; animation: lwSlide .35s ease-out; background: rgba(255,255,255,.02); }
+.lw-row.lw-new { background: rgba(132,204,22,.1); }
+.lw-avatar { width: 26px; height: 26px; border-radius: 50%; background: #2b3d55; color: var(--yellow); display: grid; place-items: center; font-size: 11px; font-weight: 800; flex-shrink: 0; }
+.lw-info { flex: 1; display: flex; flex-direction: column; line-height: 1.2; }
+.lw-info b { color: #fff; font-size: 12px; }
+.lw-info small { color: #7488a1; font-size: 10px; }
+.lw-amt { text-align: right; display: flex; flex-direction: column; line-height: 1.2; }
+.lw-amt strong { color: #a3e635; font-weight: 700; font-size: 11px; }
+.lw-amt small { color: #7488a1; font-size: 10px; }
+@keyframes lwPulse { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: .4; transform: scale(1.4); } }
+@keyframes lwSlide { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }

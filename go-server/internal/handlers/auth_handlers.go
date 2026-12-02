@@ -15,9 +15,8 @@ import (
 )
 
 type registerRequest struct {
-	Email    string `json:"email"`
-	Username string `json:"username"`
 	Phone    string `json:"phone"`
+	Name     string `json:"name"`
 	Password string `json:"password"`
 }
 
@@ -27,18 +26,14 @@ func (h *Handler) Register(c *gin.Context) {
 		fail(c, http.StatusBadRequest, "invalid request body")
 		return
 	}
-	email := strings.ToLower(strings.TrimSpace(req.Email))
-	username := strings.TrimSpace(req.Username)
-	if !isValidEmail(email) {
-		fail(c, http.StatusBadRequest, "enter a valid email address")
-		return
-	}
-	if len(username) < 3 || !validUsername(username) {
-		fail(c, http.StatusBadRequest, "username must be at least 3 characters")
-		return
-	}
-	if req.Phone != "" && !isValidPhone(req.Phone) {
+	phone := strings.TrimSpace(req.Phone)
+	name := strings.TrimSpace(req.Name)
+	if !isValidPhone(phone) {
 		fail(c, http.StatusBadRequest, "enter a valid phone number")
+		return
+	}
+	if len(name) < 2 {
+		fail(c, http.StatusBadRequest, "name must be at least 2 characters")
 		return
 	}
 	if err := validatePassword(req.Password); err != nil {
@@ -47,11 +42,13 @@ func (h *Handler) Register(c *gin.Context) {
 	}
 
 	var exists int
-	if err := h.Engine.DB().QueryRow("SELECT 1 FROM users WHERE email = $1 OR username = $2", email, username).Scan(&exists); err == nil {
-		fail(c, http.StatusConflict, "an account with that email or username already exists")
+	if err := h.Engine.DB().QueryRow("SELECT 1 FROM users WHERE phone = $1", phone).Scan(&exists); err == nil {
+		fail(c, http.StatusConflict, "an account with that phone number already exists")
 		return
 	}
 
+	email := phone + "@ndege.local"
+	username := name
 	hash, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
 	if err != nil {
 		fail(c, http.StatusInternalServerError, "could not create account")
@@ -66,9 +63,9 @@ func (h *Handler) Register(c *gin.Context) {
 	var userID int64
 	if err := tx.QueryRow(
 		"INSERT INTO users (email, username, phone, password_hash, balance) VALUES ($1,$2,$3,$4,0) RETURNING id",
-		email, username, req.Phone, string(hash),
+		email, username, phone, string(hash),
 	).Scan(&userID); err != nil {
-		fail(c, http.StatusConflict, "an account with that email or username already exists")
+		fail(c, http.StatusConflict, "an account with that phone number already exists")
 		return
 	}
 	if _, err := tx.Exec(`UPDATE users SET balance = 500 WHERE id = $1`, userID); err != nil {
@@ -93,15 +90,15 @@ func (h *Handler) Register(c *gin.Context) {
 	}
 	_ = expires
 	var user models.User
-	var phone sql.NullString
+	var phoneNull sql.NullString
 	_ = h.Engine.DB().QueryRow(`
 		SELECT id, email, username, phone, password_hash, balance, is_admin, created_at, last_login_at
 		FROM users WHERE id = $1`, userID).Scan(
-		&user.ID, &user.Email, &user.Username, &phone, &user.PasswordHash, &user.Balance,
+		&user.ID, &user.Email, &user.Username, &phoneNull, &user.PasswordHash, &user.Balance,
 		&user.IsAdmin, &user.CreatedAt, &user.LastLoginAt,
 	)
-	if phone.Valid {
-		user.Phone = &phone.String
+	if phoneNull.Valid {
+		user.Phone = &phoneNull.String
 	}
 	c.JSON(http.StatusCreated, gin.H{
 		"message": "Account created. Welcome bonus of KSh 500 credited.",
@@ -124,22 +121,10 @@ func (h *Handler) Login(c *gin.Context) {
 	var phone sql.NullString
 	err := h.Engine.DB().QueryRow(`
 		SELECT id, email, username, phone, password_hash, balance, is_admin, created_at, last_login_at
-		FROM users WHERE email = $1 OR username = $1`, strings.ToLower(req.Identifier)).Scan(
+		FROM users WHERE phone = $1 OR LOWER(username) = LOWER($1) OR LOWER(email) = LOWER($1)`, req.Identifier).Scan(
 		&user.ID, &user.Email, &user.Username, &phone, &user.PasswordHash, &user.Balance,
 		&user.IsAdmin, &user.CreatedAt, &user.LastLoginAt,
 	)
-	if err != nil {
-		var user2 models.User
-		if err2 := h.Engine.DB().QueryRow(`
-			SELECT id, email, username, phone, password_hash, balance, is_admin, created_at, last_login_at
-			FROM users WHERE LOWER(username) = $1`, strings.ToLower(req.Identifier)).Scan(
-			&user2.ID, &user2.Email, &user2.Username, &phone, &user2.PasswordHash, &user2.Balance,
-			&user2.IsAdmin, &user2.CreatedAt, &user2.LastLoginAt,
-		); err2 == nil {
-			user = user2
-			err = nil
-		}
-	}
 	if err != nil {
 		fail(c, http.StatusUnauthorized, "invalid credentials")
 		return

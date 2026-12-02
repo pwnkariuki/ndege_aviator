@@ -144,6 +144,7 @@ func main() {
 	r.POST("/api/account/change-password", auth.Middleware(db, cfg.JWTSecret), handler.ChangePassword)
 	r.POST("/api/account/logout-all", auth.Middleware(db, cfg.JWTSecret), handler.LogoutAll)
 
+	r.GET("/api/game/names", handler.UserNames)
 	r.GET("/api/game/state", handler.GameState)
 	r.GET("/api/game/history", handler.GameHistory)
 	r.GET("/api/game/recent-winners", handler.RecentWinners)
