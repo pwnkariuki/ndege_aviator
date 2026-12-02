@@ -3,6 +3,7 @@ import { AppProvider } from './context/AppContext';
 import Header from './components/Header';
 import Footer from './components/Footer';
 import Toasts from './components/Toasts';
+import CookieConsent from './components/CookieConsent';
 import ProtectedRoute from './components/ProtectedRoute';
 import Login from './pages/Login';
 import Register from './pages/Register';
@@ -24,6 +25,7 @@ export default function App() {
         </Routes>
         <Footer />
         <Toasts />
+        <CookieConsent />
       </AppProvider>
     </BrowserRouter>
   );

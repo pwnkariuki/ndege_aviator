@@ -179,3 +179,12 @@
 .lw-bet { color: #7488a1; }
 .lw-time { color: #5b6f86; }
 .lw-amt strong { color: #4ade80; }
+
+/* Cookie consent banner */
+.cookie-banner { position: fixed; left: 20px; right: 20px; bottom: 20px; z-index: 600; background: #23313d; color: #fff; border-radius: 8px; padding: 16px 20px; display: flex; align-items: center; justify-content: space-between; gap: 16px; box-shadow: 0 12px 32px rgba(0,0,0,.35); flex-wrap: wrap; }
+.cookie-banner-text strong { display: block; font-size: 13px; margin-bottom: 4px; color: #fed800; }
+.cookie-banner-text p { font-size: 12px; color: #b6c2cd; margin: 0; line-height: 1.5; }
+.cookie-banner-actions { display: flex; gap: 8px; flex-shrink: 0; }
+.cookie-btn { border: none; border-radius: 4px; padding: 9px 16px; font-size: 12px; font-weight: 700; cursor: pointer; }
+.cookie-btn-primary { background: #fed800; color: #16202c; }
+.cookie-btn-secondary { background: rgba(255,255,255,.1); color: #fff; border: 1px solid rgba(255,255,255,.2); }
