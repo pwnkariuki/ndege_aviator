@@ -5,6 +5,7 @@ import { emit, on, off } from '../socket';
 import { useApp } from '../context/AppContext';
 
 const QUICK = [50, 100, 200, 500, 1000];
+const KENYAN_NAMES = ['Wanjiku', 'Otieno', 'Kamau', 'Achieng', 'Mwangi', 'Njeri', 'Odhiambo', 'Wambui', 'Kipchoge', 'Chebet', 'Mutua', 'Atieno', 'Kariuki', 'Nyambura', 'Omondi'];
 const MAX_SAMPLES = 340;
 
 function planePosition(sample) {
@@ -65,17 +66,16 @@ export default function Aviator() {
   const [result, setResult] = useState(null);
   const [feed, setFeed] = useState([]);
   const [leaderboard, setLeaderboard] = useState([]);
-  const [recentWinners, setRecentWinners] = useState([]);
+  const [simWinners, setSimWinners] = useState([]);
   const [betting, setBetting] = useState(false);
   const startRef = useRef(0);
   const listRef = useRef(null);
 
   const loadSideData = useCallback(async () => {
     try {
-      const [hist, board, wins] = await Promise.all([api.get('/game/history'), api.get('/game/leaderboard'), api.get('/game/recent-winners')]);
+      const [hist, board] = await Promise.all([api.get('/game/history'), api.get('/game/leaderboard')]);
       setHistory(hist.history || []);
       setLeaderboard(board.leaderboard || []);
-      setRecentWinners(wins.winners || []);
     } catch (err) {
       toast(err.message, 'error');
     }
@@ -142,6 +142,22 @@ export default function Aviator() {
       setCrashAt(d.crashMultiplier);
       setMultiplier(d.crashMultiplier);
       setHistory(d.history || []);
+      // Simulated winners capped by this round's crash multiplier (realistic)
+      const crash = Number(d.crashMultiplier) || 1;
+      if (crash > 1.05) {
+        const count = 2 + Math.floor(Math.random() * 6);
+        const newWins = Array.from({ length: count }, () => {
+          const mult = Math.max(1.01, 1.01 + Math.random() * (crash - 1.01) * 0.92);
+          const bet = [50, 100, 200, 300, 500, 1000][Math.floor(Math.random() * 6)];
+          return {
+            username: KENYAN_NAMES[Math.floor(Math.random() * KENYAN_NAMES.length)],
+            multiplier: Number(mult.toFixed(2)),
+            payout: Math.round(bet * mult),
+            id: `${Date.now()}-${Math.random()}`,
+          };
+        });
+        setSimWinners((prev) => [...newWins, ...prev].slice(0, 10));
+      }
       setActiveBet((bet) => {
         if (bet) {
           setResult({ type: 'lost', multiplier: d.crashMultiplier, amount: bet.amount });
@@ -173,16 +189,6 @@ export default function Aviator() {
       setFeed((prev) => [{ ...d, id: `${Date.now()}-${Math.random()}` }, ...prev].slice(0, 6));
     };
 
-    const onCashoutFeed = (d) => {
-      setRecentWinners((prev) => [{
-        username: d.username,
-        multiplier: d.multiplier,
-        payout: d.payout,
-        at: Date.now(),
-        id: `${Date.now()}-${Math.random()}`,
-      }, ...prev].slice(0, 10));
-    };
-
     const onAuth = (d) => {
       if (d?.activeBet) setActiveBet(d.activeBet);
     };
@@ -197,7 +203,6 @@ export default function Aviator() {
     on('game:betaccepted', onBetAccepted);
     on('game:cashedout', onCashedOut);
     on('round:betplaced', onBetPlaced);
-    on('round:cashout', onCashoutFeed);
     on('game:authenticated', onAuth);
     on('game:error', onError);
 
@@ -210,7 +215,6 @@ export default function Aviator() {
       off('game:betaccepted', onBetAccepted);
       off('game:cashedout', onCashedOut);
       off('round:betplaced', onBetPlaced);
-      off('round:cashout', onCashoutFeed);
       off('game:authenticated', onAuth);
       off('game:error', onError);
     };
@@ -411,8 +415,8 @@ export default function Aviator() {
           <div className="side-card">
             <div className="below-head"><h3>RECENT WINNERS</h3><span>Live</span></div>
             <div className="leaderboard">
-              {recentWinners.length === 0 && <span className="muted">No winners yet — be the first!</span>}
-              {recentWinners.map((w, i) => (
+              {simWinners.length === 0 && <span className="muted">No winners yet — be the first!</span>}
+              {simWinners.map((w, i) => (
                 <div key={w.id || i} className="leader-row">
                   <span className="leader-name">{w.username}</span>
                   <span className="leader-win">{Number(w.multiplier).toFixed(2)}x · KSh {Number(w.payout).toLocaleString('en-KE', { maximumFractionDigits: 0 })}</span>
