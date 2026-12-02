@@ -65,6 +65,13 @@ type ActiveBet struct {
 	AutoCashout *float64 `json:"autoCashout"`
 }
 
+type queuedBet struct {
+	userID      int64
+	username    string
+	amount      float64
+	autoCashout *float64
+}
+
 type Engine struct {
 	mu           sync.Mutex
 	db           *sql.DB
@@ -72,6 +79,7 @@ type Engine struct {
 	cfg          config.Config
 	round        *Round
 	history      []HistoryItem
+	queuedBets   map[int64]queuedBet
 	bettingTimer *time.Timer
 	ticker       *time.Ticker
 	tickStop     chan struct{}
@@ -79,7 +87,7 @@ type Engine struct {
 }
 
 func New(db *sql.DB, hub *ws.Hub, cfg config.Config) *Engine {
-	return &Engine{db: db, hub: hub, cfg: cfg, history: []HistoryItem{}}
+	return &Engine{db: db, hub: hub, cfg: cfg, history: []HistoryItem{}, queuedBets: make(map[int64]queuedBet)}
 }
 
 func (e *Engine) DB() *sql.DB {
@@ -189,8 +197,18 @@ func (e *Engine) newRound() {
 	})
 
 	e.mu.Lock()
+	queued := e.queuedBets
+	e.queuedBets = make(map[int64]queuedBet)
 	e.bettingTimer = time.AfterFunc(time.Duration(e.cfg.BettingMS)*time.Millisecond, e.launch)
 	e.mu.Unlock()
+
+	go func() {
+		for _, qb := range queued {
+			if _, err := e.PlaceBet(qb.userID, qb.username, qb.amount, qb.autoCashout); err != nil {
+				fmt.Printf("[game] queued bet failed: %v\n", err)
+			}
+		}
+	}()
 }
 
 func (e *Engine) stopTickerLocked() {
@@ -325,9 +343,25 @@ func (e *Engine) PlaceBet(userID int64, username string, amount float64, autoCas
 	}
 
 	e.mu.Lock()
-	if !e.running || e.round == nil || e.round.Phase != "betting" {
+	if !e.running {
 		e.mu.Unlock()
-		return nil, ErrNotBetting
+		return nil, errors.New("game is not running")
+	}
+	// Allow queueing a bet for the next round when betting is closed.
+	if e.round == nil || e.round.Phase != "betting" {
+		// Check balance up front so we don't queue impossible bets.
+		var balance float64
+		if err := e.db.QueryRow("SELECT balance FROM users WHERE id = $1", userID).Scan(&balance); err != nil {
+			e.mu.Unlock()
+			return nil, err
+		}
+		if balance < amount {
+			e.mu.Unlock()
+			return nil, ErrBalance
+		}
+		e.queuedBets[userID] = queuedBet{userID: userID, username: username, amount: amount, autoCashout: autoCashout}
+		e.mu.Unlock()
+		return map[string]any{"queued": true, "amount": amount}, nil
 	}
 	round := e.round
 	e.mu.Unlock()

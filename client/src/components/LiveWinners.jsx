@@ -35,7 +35,7 @@ export default function LiveWinners() {
   }, []);
 
   return (
-    <div className="live-winners-popup">
+    <div className="live-winners">
       <div className="lw-head">
         <span className="lw-dot" />
         <h4>LIVE WINNERS</h4>

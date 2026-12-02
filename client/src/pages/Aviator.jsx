@@ -231,10 +231,11 @@ export default function Aviator() {
     }
     setBetting(true);
     try {
-      await api.post('/game/bet', {
+      const res = await api.post('/game/bet', {
         amount: value,
         autoCashout: autoEnabled ? Number(autoValue) : null,
       });
+      if (res?.queued) toast('Bet queued for the next round.', 'info');
     } catch (err) {
       toast(err.message, 'error');
     } finally {
@@ -264,7 +265,18 @@ export default function Aviator() {
             <div className="game-card-head">
               <div className="game-title">
                 <span className="game-icon">✈️</span>
-                <div><h1>AVIATOR</h1><small>Ndege Crash Game</small></div>
+                <div>
+                  <h1>AVIATOR</h1>
+                  <small>Ndege Crash Game</small>
+                  <div className="round-history">
+                    {history.slice(0, 10).map((h) => (
+                      <span key={h.id} className={`history-chip ${Number(h.multiplier || h.crash_multiplier) >= 2 ? 'hot' : ''}`}>
+                        {Number(h.multiplier || h.crash_multiplier).toFixed(2)}x
+                      </span>
+                    ))}
+                    {!history.length && <span className="muted">No rounds yet</span>}
+                  </div>
+                </div>
               </div>
               <div className="round-info">
                 <span className={`phase-pill ${phase}`}>{phaseLabel(phase)}</span>
@@ -319,62 +331,54 @@ export default function Aviator() {
             </div>
 
             <div className="game-controls">
-              {phase === 'betting' && (
-                <div className="bet-panel">
-                  {activeBet ? (
-                    <div className="bet-ready">
-                      <span className="ready-check">✓</span>
-                      <div><strong>Bet placed</strong><small>KSh {Number(activeBet.amount).toLocaleString('en-KE')} · waits for take-off</small></div>
-                    </div>
-                  ) : (
-                    <>
-                      <div className="bet-row">
-                        <div className="amount-box">
-                          <label>BET AMOUNT (KSh)</label>
-                          <input type="number" min="10" value={amount} onChange={(e) => setAmount(e.target.value)} />
-                          <div className="quick-chips">{QUICK.map((q) => <button key={q} onClick={() => setAmount(String(q))}>{q}</button>)}</div>
-                        </div>
-                        <div className="auto-box">
-                          <label className="auto-toggle">
-                            <input type="checkbox" checked={autoEnabled} onChange={(e) => setAutoEnabled(e.target.checked)} />
-                            <span>Auto cash-out</span>
-                          </label>
-                          <div className={`auto-input ${autoEnabled ? '' : 'disabled'}`}>
-                            <input type="number" min="1.1" max="30" step="0.1" value={autoValue} disabled={!autoEnabled} onChange={(e) => setAutoValue(e.target.value)} />
-                            <span>x</span>
-                          </div>
-                        </div>
-                      </div>
-                      <button className="btn-bet" onClick={placeBet} disabled={betting || !isAuthenticated}>
-                        {betting ? 'PLACING…' : isAuthenticated ? `BET KSh ${Number(amount || 0).toLocaleString('en-KE')}` : 'LOG IN TO BET'}
-                      </button>
-                    </>
-                  )}
-                </div>
-              )}
-
-              {phase === 'flying' && (
+              {activeBet && phase === 'flying' && (
                 <div className="cashout-panel">
-                  {activeBet ? (
-                    <>
-                      <div className="cashout-info">
-                        <span>BET KSh {Number(activeBet.amount).toLocaleString('en-KE')}</span>
-                        <strong className="green">WIN KSh {Number(potential).toLocaleString('en-KE')}</strong>
-                      </div>
-                      <button className="btn-cashout" onClick={cashOut}>
-                        CASH OUT <span>{multiplier.toFixed(2)}x</span>
-                      </button>
-                    </>
-                  ) : (
-                    <div className="watch-mode">
-                      <span>{result?.type === 'won' ? '✓ Cashed out successfully' : result?.type === 'lost' ? '✕ Bet crashed — try the next round' : 'No active bet this round. Place one in the next betting phase.'}</span>
-                      <Link to="/account?tab=wallet" className="link-green">Fund wallet →</Link>
-                    </div>
-                  )}
+                  <div className="cashout-info">
+                    <span>BET KSh {Number(activeBet.amount).toLocaleString('en-KE')}</span>
+                    <strong className="green">WIN KSh {Number(potential).toLocaleString('en-KE')}</strong>
+                  </div>
+                  <button className="btn-cashout" onClick={cashOut}>
+                    CASH OUT KSh {Number(potential).toLocaleString('en-KE')} <span>{multiplier.toFixed(2)}x</span>
+                  </button>
                 </div>
               )}
 
-              {phase === 'crashed' && (
+              {activeBet && phase !== 'flying' && (
+                <div className="bet-panel">
+                  <div className="bet-ready">
+                    <span className="ready-check">✓</span>
+                    <div><strong>Bet placed</strong><small>KSh {Number(activeBet.amount).toLocaleString('en-KE')} · {phase === 'betting' ? 'waits for take-off' : 'queued for next round'}</small></div>
+                  </div>
+                </div>
+              )}
+
+              {!activeBet && (
+                <div className="bet-panel">
+                  <div className="bet-row">
+                    <div className="amount-box">
+                      <label>BET AMOUNT (KSh)</label>
+                      <input type="number" min="10" value={amount} onChange={(e) => setAmount(e.target.value)} />
+                      <div className="quick-chips">{QUICK.map((q) => <button key={q} onClick={() => setAmount(String(q))}>{q}</button>)}</div>
+                    </div>
+                    <div className="auto-box">
+                      <label className="auto-toggle">
+                        <input type="checkbox" checked={autoEnabled} onChange={(e) => setAutoEnabled(e.target.checked)} />
+                        <span>Auto cash-out</span>
+                      </label>
+                      <div className={`auto-input ${autoEnabled ? '' : 'disabled'}`}>
+                        <input type="number" min="1.1" max="30" step="0.1" value={autoValue} disabled={!autoEnabled} onChange={(e) => setAutoValue(e.target.value)} />
+                        <span>x</span>
+                      </div>
+                    </div>
+                  </div>
+                  {phase !== 'betting' && <div className="bet-note">Bet will be placed for the next round.</div>}
+                  <button className="btn-bet" onClick={placeBet} disabled={betting || !isAuthenticated}>
+                    {betting ? 'PLACING…' : isAuthenticated ? `BET KSh ${Number(amount || 0).toLocaleString('en-KE')}` : 'LOG IN TO BET'}
+                  </button>
+                </div>
+              )}
+
+              {phase === 'crashed' && !activeBet && (
                 <div className="waiting-panel">
                   <span>Next round starts shortly…</span>
                   <div className="waiting-bar"><div /></div>
@@ -383,35 +387,7 @@ export default function Aviator() {
             </div>
           </div>
 
-          <div className="game-below">
-            <div className="below-card">
-              <div className="below-head"><h3>RECENT ROUNDS</h3><span>Last {history.length}</span></div>
-              <div className="history-strip">
-                {history.slice(0, 12).map((h) => (
-                  <div key={h.id} className={`history-chip ${Number(h.multiplier || h.crash_multiplier) >= 2 ? 'hot' : ''}`} title={h.id}>
-                    {Number(h.multiplier || h.crash_multiplier).toFixed(2)}x
-                  </div>
-                ))}
-                {!history.length && <span className="muted">No rounds yet</span>}
-              </div>
-            </div>
-            <div className="below-card feed-card">
-              <div className="below-head"><h3>LIVE ACTIVITY</h3><span className="live-indicator">● LIVE</span></div>
-              <div className="feed-list" ref={listRef}>
-                {feed.length === 0 && <span className="muted">Bets and cash-outs will appear here…</span>}
-                {feed.map((f) => (
-                  <div key={f.id} className="feed-item">
-                    <span className="feed-avatar">{f.username?.slice(0, 1).toUpperCase()}</span>
-                    <span>
-                      {f.type === 'cashout'
-                        ? <><b>{f.username}</b> cashed out at <b className="green">{f.multiplier}x</b></>
-                        : <><b>{f.username}</b> bet <b>KSh {Number(f.amount).toLocaleString('en-KE')}</b>{f.autoCashout ? ` · auto ${f.autoCashout}x` : ''}</>}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
+
         </div>
 
         <aside className="aviator-side">
@@ -426,27 +402,10 @@ export default function Aviator() {
           </div>
 
           <div className="side-card">
-            <div className="below-head"><h3>TOP WINNERS</h3><span>Today</span></div>
-            <div className="leaderboard">
-              {leaderboard.length === 0 && <span className="muted">No winners yet — be the first!</span>}
-              {leaderboard.map((row, i) => (
-                <div key={i} className="leader-row">
-                  <span className={`rank r${i + 1}`}>{i + 1}</span>
-                  <span className="leader-name">{row.username}</span>
-                  <span className="leader-win">KSh {Number(row.winnings).toLocaleString('en-KE', { maximumFractionDigits: 0 })}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="side-card wallet-mini">
-            <h3>YOUR WALLET</h3>
-            <strong>KSh {Number(balance || 0).toLocaleString('en-KE', { minimumFractionDigits: 2 })}</strong>
-            <Link to="/account?tab=wallet" className="btn-outline-yellow">DEPOSIT / WITHDRAW</Link>
+            <LiveWinners />
           </div>
         </aside>
       </div>
-      <LiveWinners />
     </main>
   );
 }
