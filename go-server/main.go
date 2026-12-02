@@ -146,6 +146,7 @@ func main() {
 
 	r.GET("/api/game/state", handler.GameState)
 	r.GET("/api/game/history", handler.GameHistory)
+	r.GET("/api/game/recent-winners", handler.RecentWinners)
 	r.GET("/api/game/leaderboard", handler.Leaderboard)
 	r.POST("/api/game/bet", auth.Middleware(db, cfg.JWTSecret), handler.PlaceBet)
 	r.POST("/api/game/cashout", auth.Middleware(db, cfg.JWTSecret), handler.CashOut)

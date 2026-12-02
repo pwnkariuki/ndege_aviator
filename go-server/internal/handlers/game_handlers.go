@@ -43,6 +43,37 @@ func (h *Handler) GameHistory(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"history": history})
 }
 
+func (h *Handler) RecentWinners(c *gin.Context) {
+	rows, err := h.Engine.DB().Query(`
+		SELECT u.username, b.cashout_multiplier, b.amount, b.settled_at
+		FROM bets b JOIN users u ON u.id = b.user_id
+		WHERE b.status IN ('cashed_out','won') AND b.cashout_multiplier IS NOT NULL AND b.settled_at IS NOT NULL
+		ORDER BY b.settled_at DESC LIMIT 10`)
+	if err != nil {
+		fail(c, http.StatusInternalServerError, "could not load recent winners")
+		return
+	}
+	defer rows.Close()
+	winners := make([]map[string]interface{}, 0)
+	for rows.Next() {
+		var username string
+		var mult, amount float64
+		var settledAt interface{}
+		if err := rows.Scan(&username, &mult, &amount, &settledAt); err != nil {
+			fail(c, http.StatusInternalServerError, "could not load recent winners")
+			return
+		}
+		winners = append(winners, gin.H{
+			"username": username, "multiplier": mult, "payout": round2(amount * mult), "at": settledAt,
+		})
+	}
+	if err := rows.Err(); err != nil {
+		fail(c, http.StatusInternalServerError, "could not load recent winners")
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"winners": winners})
+}
+
 func (h *Handler) Leaderboard(c *gin.Context) {
 	rows, err := h.Engine.DB().Query(`
 		SELECT u.username,

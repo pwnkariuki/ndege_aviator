@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import { api, getToken } from '../api';
 import { emit, on, off } from '../socket';
 import { useApp } from '../context/AppContext';
-import LiveWinners from '../components/LiveWinners';
 
 const QUICK = [50, 100, 200, 500, 1000];
 const MAX_SAMPLES = 340;
@@ -66,15 +65,17 @@ export default function Aviator() {
   const [result, setResult] = useState(null);
   const [feed, setFeed] = useState([]);
   const [leaderboard, setLeaderboard] = useState([]);
+  const [recentWinners, setRecentWinners] = useState([]);
   const [betting, setBetting] = useState(false);
   const startRef = useRef(0);
   const listRef = useRef(null);
 
   const loadSideData = useCallback(async () => {
     try {
-      const [hist, board] = await Promise.all([api.get('/game/history'), api.get('/game/leaderboard')]);
+      const [hist, board, wins] = await Promise.all([api.get('/game/history'), api.get('/game/leaderboard'), api.get('/game/recent-winners')]);
       setHistory(hist.history || []);
       setLeaderboard(board.leaderboard || []);
+      setRecentWinners(wins.winners || []);
     } catch (err) {
       toast(err.message, 'error');
     }
@@ -173,7 +174,13 @@ export default function Aviator() {
     };
 
     const onCashoutFeed = (d) => {
-      setFeed((prev) => [{ ...d, type: 'cashout', id: `${Date.now()}-${Math.random()}` }, ...prev].slice(0, 6));
+      setRecentWinners((prev) => [{
+        username: d.username,
+        multiplier: d.multiplier,
+        payout: d.payout,
+        at: Date.now(),
+        id: `${Date.now()}-${Math.random()}`,
+      }, ...prev].slice(0, 10));
     };
 
     const onAuth = (d) => {
@@ -270,7 +277,7 @@ export default function Aviator() {
                   <small>Ndege Crash Game</small>
                   <div className="round-history">
                     {history.slice(0, 10).map((h) => (
-                      <span key={h.id} className={`history-chip ${Number(h.multiplier || h.crash_multiplier) >= 2 ? 'hot' : ''}`}>
+                      <span key={h.id} className={`history-chip ${Number(h.multiplier || h.crash_multiplier) >= 2 ? 'hot' : ''}`} title={h.endedAt ? new Date(h.endedAt).toLocaleString() : h.id}>
                         {Number(h.multiplier || h.crash_multiplier).toFixed(2)}x
                       </span>
                     ))}
@@ -402,7 +409,16 @@ export default function Aviator() {
           </div>
 
           <div className="side-card">
-            <LiveWinners />
+            <div className="below-head"><h3>RECENT WINNERS</h3><span>Live</span></div>
+            <div className="leaderboard">
+              {recentWinners.length === 0 && <span className="muted">No winners yet — be the first!</span>}
+              {recentWinners.map((w, i) => (
+                <div key={w.id || i} className="leader-row">
+                  <span className="leader-name">{w.username}</span>
+                  <span className="leader-win">{Number(w.multiplier).toFixed(2)}x · KSh {Number(w.payout).toLocaleString('en-KE', { maximumFractionDigits: 0 })}</span>
+                </div>
+              ))}
+            </div>
           </div>
         </aside>
       </div>
