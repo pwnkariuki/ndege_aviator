@@ -263,7 +263,13 @@ export default function Aviator() {
   }, [history.length]);
 
   const placeBet = async () => {
-    if (!isAuthenticated) return toast('Log in to place a bet.', 'error');
+    if (!isAuthenticated) {
+      try {
+        await api.get('/auth/me');
+      } catch (_) {
+        return toast('Log in to place a bet.', 'error');
+      }
+    }
     const value = Number(amount);
     if (!value || value < 10) return toast('Minimum bet is KSh 10.', 'error');
     if (value > balance) return toast('Insufficient balance.', 'error');
