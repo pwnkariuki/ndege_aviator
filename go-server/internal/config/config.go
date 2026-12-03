@@ -8,19 +8,25 @@ import (
 )
 
 type Config struct {
-	Port         string
-	Env          string
-	JWTSecret    string
-	JWTExpiry    string
-	ClientURL    string
-	CookieSecure bool
-	BettingMS    int
-	RestartMS    int
-	DBHost       string
-	DBPort       int
-	DBUser       string
-	DBPassword   string
-	DBName       string
+	Port                 string
+	Env                  string
+	JWTSecret            string
+	JWTExpiry            string
+	ClientURL            string
+	CookieSecure         bool
+	BettingMS            int
+	RestartMS            int
+	DBHost               string
+	DBPort               int
+	DBUser               string
+	DBPassword           string
+	DBName               string
+	DarajaEnv            string
+	DarajaConsumerKey    string
+	DarajaConsumerSecret string
+	DarajaShortcode      string
+	DarajaPasskey        string
+	DarajaCallbackURL    string
 }
 
 func Load() Config {
@@ -28,18 +34,24 @@ func Load() Config {
 	_ = godotenv.Load(".env")
 
 	cfg := Config{
-		Port:       env("PORT", "4000"),
-		Env:        env("NODE_ENV", "development"),
-		JWTSecret:  env("JWT_SECRET", "ndege-dev-secret-change-me-in-production"),
-		JWTExpiry:  env("JWT_EXPIRES_IN", "7d"),
-		ClientURL:  env("CLIENT_URL", "http://localhost:5173"),
-		BettingMS:  envInt("BETTING_MS", 5000),
-		RestartMS:  envInt("RESTART_MS", 4000),
-		DBHost:     env("DB_HOST", "127.0.0.1"),
-		DBPort:     envInt("DB_PORT", 5433),
-		DBUser:     env("DB_USER", "ndege"),
-		DBPassword: env("DB_PASSWORD", "ndege_secret"),
-		DBName:     env("DB_NAME", "ndege"),
+		Port:                 env("PORT", "4000"),
+		Env:                  env("NODE_ENV", "development"),
+		JWTSecret:            env("JWT_SECRET", "ndege-dev-secret-change-me-in-production"),
+		JWTExpiry:            env("JWT_EXPIRES_IN", "7d"),
+		ClientURL:            env("CLIENT_URL", "http://localhost:5173"),
+		BettingMS:            envInt("BETTING_MS", 5000),
+		RestartMS:            envInt("RESTART_MS", 4000),
+		DBHost:               env("DB_HOST", "127.0.0.1"),
+		DBPort:               envInt("DB_PORT", 5433),
+		DBUser:               env("DB_USER", "ndege"),
+		DBPassword:           env("DB_PASSWORD", "ndege_secret"),
+		DBName:               env("DB_NAME", "ndege"),
+		DarajaEnv:            env("DARAJA_ENV", "sandbox"),
+		DarajaConsumerKey:    env("DARAJA_CONSUMER_KEY", ""),
+		DarajaConsumerSecret: env("DARAJA_CONSUMER_SECRET", ""),
+		DarajaShortcode:      env("DARAJA_SHORTCODE", "174379"),
+		DarajaPasskey:        env("DARAJA_PASSKEY", ""),
+		DarajaCallbackURL:    env("DARAJA_CALLBACK_URL", ""),
 	}
 	if v := os.Getenv("COOKIE_SECURE"); v != "" {
 		cfg.CookieSecure = v == "true" || v == "1"

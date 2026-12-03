@@ -15,7 +15,9 @@ export default function Account() {
   const [bets, setBets] = useState([]);
   const [stats, setStats] = useState(null);
   const [amount, setAmount] = useState('1000');
+  const [phone, setPhone] = useState('');
   const [busy, setBusy] = useState(false);
+  const [mpesaStatus, setMpesaStatus] = useState('');
 
   const loadTabData = useCallback(async () => {
     try {
@@ -42,13 +44,40 @@ export default function Account() {
   const moveMoney = async (type) => {
     const value = Number(amount);
     if (!value || value <= 0) return toast('Enter a valid amount.', 'error');
+    if (type === 'withdraw' && value > balance) return toast('Insufficient balance.', 'error');
     setBusy(true);
     try {
-      const data = await api.post(`/account/${type}`, { amount: value });
-      await refreshBalance();
-      toast(`${type === 'deposit' ? 'Deposit' : 'Withdrawal'} successful · ${data.reference}`, 'success');
-      setAmount('1000');
-      loadTabData();
+      if (type === 'deposit') {
+        const data = await api.post('/payments/mpesa/stkpush', { amount: value, phone: phone || user?.phone });
+        setMpesaStatus('pending');
+        toast(data.message || 'STK push sent. Check your phone.', 'info');
+        // Poll for completion
+        const checkoutId = data.checkoutRequestId;
+        let done = false;
+        for (let i = 0; i < 20 && !done; i++) {
+          await new Promise((r) => setTimeout(r, 3000));
+          const s = await api.get(`/payments/mpesa/status/${checkoutId}`);
+          if (s.status === 'completed') {
+            setMpesaStatus('completed');
+            await refreshBalance();
+            toast(`Deposit successful · KSh ${Number(s.amount).toLocaleString('en-KE')}`, 'success');
+            setAmount('1000');
+            loadTabData();
+            done = true;
+          } else if (s.status === 'failed' || s.status === 'cancelled') {
+            setMpesaStatus(s.status);
+            toast('Payment was not completed.', 'error');
+            done = true;
+          }
+        }
+        if (!done) toast('Payment still pending. Check again later.', 'info');
+      } else {
+        const data = await api.post('/account/withdraw', { amount: value });
+        await refreshBalance();
+        toast(`Withdrawal successful · ${data.reference}`, 'success');
+        setAmount('1000');
+        loadTabData();
+      }
     } catch (err) {
       toast(err.message, 'error');
     } finally {
@@ -116,13 +145,15 @@ export default function Account() {
               <div className="page-title"><h1>Deposit & Withdraw</h1><p>Instant simulated M-Pesa transactions</p></div>
               <div className="wallet-grid">
                 <div className="wallet-card">
-                  <div className="wallet-card-head deposit"><span>↓</span><h3>DEPOSIT</h3></div>
-                  <p>Add money to your Ndege wallet instantly.</p>
+                  <div className="wallet-card-head deposit"><span>↓</span><h3>DEPOSIT (M-PESA)</h3></div>
+                  <p>Pay via M-Pesa STK push. Enter amount and phone number.</p>
+                  <label>Phone (M-Pesa)<input type="tel" value={phone} placeholder={user?.phone || '07XXXXXXXX'} onChange={(e) => setPhone(e.target.value)} /></label>
                   <label>Amount (KSh)<input type="number" min="1" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
                   <div className="presets">{PRESETS.map((p) => <button key={p} onClick={() => setAmount(String(p))}>{p}</button>)}</div>
                   <button className="btn-deposit-full" disabled={busy} onClick={() => moveMoney('deposit')}>
-                    {busy ? 'Processing…' : 'DEPOSIT NOW'}
+                    {busy ? 'Processing…' : 'PAY WITH M-PESA'}
                   </button>
+                  {mpesaStatus && <small className="muted">Status: {mpesaStatus}</small>}
                 </div>
                 <div className="wallet-card">
                   <div className="wallet-card-head withdraw"><span>↑</span><h3>WITHDRAW</h3></div>
@@ -135,7 +166,7 @@ export default function Account() {
                 </div>
               </div>
               <div className="wallet-info">
-                <strong>Demo payments</strong> — no real money is moved. Deposits and withdrawals are simulated and recorded in your transaction history.
+                <strong>Payments</strong> — deposits use M-Pesa STK push. Withdrawals are processed to your M-Pesa number (demo in sandbox).
               </div>
             </>
           )}
