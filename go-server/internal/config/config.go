@@ -27,6 +27,9 @@ type Config struct {
 	DarajaShortcode      string
 	DarajaPasskey        string
 	DarajaCallbackURL    string
+	TwilioAccountSID     string
+	TwilioAuthToken      string
+	TwilioFromNumber     string
 }
 
 func Load() Config {
@@ -52,6 +55,9 @@ func Load() Config {
 		DarajaShortcode:      env("DARAJA_SHORTCODE", "174379"),
 		DarajaPasskey:        env("DARAJA_PASSKEY", ""),
 		DarajaCallbackURL:    env("DARAJA_CALLBACK_URL", ""),
+		TwilioAccountSID:     env("TWILIO_ACCOUNT_SID", ""),
+		TwilioAuthToken:      env("TWILIO_AUTH_TOKEN", ""),
+		TwilioFromNumber:     env("TWILIO_FROM_NUMBER", ""),
 	}
 	if v := os.Getenv("COOKIE_SECURE"); v != "" {
 		cfg.CookieSecure = v == "true" || v == "1"

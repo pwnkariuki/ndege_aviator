@@ -1,15 +1,36 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
+import { api } from '../api';
 import { Logo } from '../components/Header';
 
 export default function Register() {
   const { register } = useApp();
   const navigate = useNavigate();
   const [form, setForm] = useState({ name: '', phone: '', password: '', confirm: '' });
+  const [otp, setOtp] = useState('');
+  const [otpSent, setOtpSent] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [sending, setSending] = useState(false);
   const [agreed, setAgreed] = useState(true);
+
+  const sendCode = async () => {
+    setError('');
+    if (!form.phone.trim()) {
+      setError('Enter a phone number first.');
+      return;
+    }
+    setSending(true);
+    try {
+      await api.post('/auth/otp/send', { phone: form.phone.trim() });
+      setOtpSent(true);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSending(false);
+    }
+  };
 
   const submit = async (e) => {
     e.preventDefault();
@@ -22,12 +43,17 @@ export default function Register() {
       setError('Please accept the terms and conditions.');
       return;
     }
+    if (!otpSent) {
+      setError('Please verify your phone number first.');
+      return;
+    }
     setBusy(true);
     try {
       await register({
         name: form.name.trim(),
         phone: form.phone.trim(),
         password: form.password,
+        otp: otp.trim(),
       });
       navigate('/', { replace: true });
     } catch (err) {
@@ -63,14 +89,33 @@ export default function Register() {
             </label>
             <label>
               <span>Phone number</span>
-              <input
-                type="tel"
-                placeholder="07XXXXXXXX"
-                value={form.phone}
-                onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                required
-              />
+              <div style={{ display: 'flex', gap: 8 }}>
+                <input
+                  type="tel"
+                  placeholder="07XXXXXXXX"
+                  value={form.phone}
+                  onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                  required
+                  style={{ flex: 1 }}
+                />
+                <button type="button" className="btn-outline-dark" onClick={sendCode} disabled={sending || otpSent}>
+                  {sending ? 'Sending…' : otpSent ? 'Sent' : 'Send code'}
+                </button>
+              </div>
             </label>
+            {otpSent && (
+              <label>
+                <span>Verification code</span>
+                <input
+                  type="text"
+                  placeholder="6-digit code"
+                  value={otp}
+                  onChange={(e) => setOtp(e.target.value)}
+                  maxLength={6}
+                  required
+                />
+              </label>
+            )}
             <div className="form-grid-2">
               <label>
                 <span>Password</span>

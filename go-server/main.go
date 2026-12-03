@@ -167,6 +167,8 @@ func main() {
 
 	r.POST("/api/auth/register", handler.Register)
 	r.POST("/api/auth/login", handler.Login)
+	r.POST("/api/auth/otp/send", handler.SendOTP)
+	r.POST("/api/auth/otp/verify", handler.VerifyOTP)
 	r.GET("/api/auth/me", auth.Middleware(db, cfg.JWTSecret), handler.Me)
 	r.POST("/api/auth/logout", auth.Middleware(db, cfg.JWTSecret), handler.Logout)
 	r.POST("/api/auth/change-password", auth.Middleware(db, cfg.JWTSecret), handler.ChangePassword)

@@ -19,6 +19,7 @@ type registerRequest struct {
 	Phone    string `json:"phone"`
 	Name     string `json:"name"`
 	Password string `json:"password"`
+	Otp      string `json:"otp"`
 }
 
 type loginAttemptState struct {
@@ -45,6 +46,14 @@ func (h *Handler) Register(c *gin.Context) {
 	}
 	if len(name) < 2 || len(name) > 50 {
 		fail(c, http.StatusBadRequest, "name must be 2-50 characters")
+		return
+	}
+	if req.Otp == "" {
+		fail(c, http.StatusBadRequest, "verification code is required")
+		return
+	}
+	if !verifyOTPCode(h.Engine.DB(), phone, req.Otp) {
+		fail(c, http.StatusBadRequest, "invalid or expired verification code")
 		return
 	}
 	if err := validatePassword(req.Password); err != nil {
