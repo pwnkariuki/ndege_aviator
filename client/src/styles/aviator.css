@@ -65,6 +65,9 @@
 .bet-note { color: #8fa3ba; font-size: 11px; margin-bottom: 8px; }
 .round-history { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 6px; }
 .round-history .history-chip { font-size: 10px; padding: 3px 6px; }
+.round-history-bar { display: flex; gap: 6px; overflow-x: auto; padding: 8px 10px; background: #0f1a28; border-bottom: 1px solid #1d2c42; scrollbar-width: thin; }
+.round-history-bar .history-chip { flex-shrink: 0; padding: 4px 10px; border-radius: 4px; background: #1d2c42; color: #9fb4cb; font-weight: 700; font-size: 12px; }
+.round-history-bar .history-chip.hot { background: rgba(132,204,22,.18); color: #a3e635; }
 .cashout-panel { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 80px; }
 .cashout-info { display: flex; flex-direction: column; gap: 4px; }
 .cashout-info span { color: #8fa3ba; font-size: 11px; }

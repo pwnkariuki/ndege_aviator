@@ -319,20 +319,21 @@ export default function Aviator() {
                 <div>
                   <h1>AVIATOR</h1>
                   <small>Ndege Crash Game</small>
-                  <div className="round-history">
-                    {history.slice(0, 10).map((h) => (
-                      <span key={h.id} className={`history-chip ${Number(h.multiplier || h.crash_multiplier) >= 2 ? 'hot' : ''}`} title={h.endedAt ? new Date(h.endedAt).toLocaleString() : h.id}>
-                        {Number(h.multiplier || h.crash_multiplier).toFixed(2)}x
-                      </span>
-                    ))}
-                    {!history.length && <span className="muted">No rounds yet</span>}
-                  </div>
                 </div>
               </div>
               <div className="round-info">
                 <span className={`phase-pill ${phase}`}>{phaseLabel(phase)}</span>
                 <span className="round-id">#{roundId?.slice(-6) || '—'}</span>
               </div>
+            </div>
+
+            <div className="round-history-bar">
+              {history.slice(0, 12).map((h) => (
+                <span key={h.id} className={`history-chip ${Number(h.multiplier || h.crash_multiplier) >= 2 ? 'hot' : ''}`} title={h.endedAt ? new Date(h.endedAt).toLocaleString() : h.id}>
+                  {Number(h.multiplier || h.crash_multiplier).toFixed(2)}x
+                </span>
+              ))}
+              {!history.length && <span className="muted">No rounds yet</span>}
             </div>
 
             <div className="flight-area">
