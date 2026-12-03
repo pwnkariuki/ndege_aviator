@@ -139,6 +139,7 @@ export default function Aviator() {
       setResult(null);
       setActiveBet(null);
       setFeed([]);
+      if (d.history) setHistory(d.history);
     };
 
     const onFlying = (d) => {
@@ -148,6 +149,7 @@ export default function Aviator() {
       setSamples([{ t: 0, m: 1 }]);
       setMultiplier(1);
       setResult(null);
+      if (d.history) setHistory(d.history);
     };
 
     const onTick = (d) => {
