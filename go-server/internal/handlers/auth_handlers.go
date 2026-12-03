@@ -188,6 +188,7 @@ func (h *Handler) Login(c *gin.Context) {
 }
 
 func (h *Handler) Me(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
 	user := auth.CurrentUser(c)
 	if user == nil {
 		fail(c, http.StatusUnauthorized, "authentication required")
@@ -202,8 +203,15 @@ func (h *Handler) Me(c *gin.Context) {
 }
 
 func (h *Handler) Logout(c *gin.Context) {
-	tokenValue, _ := c.Get("token")
-	token := tokenValue.(string)
+	token := ""
+	if header := c.GetHeader("Authorization"); strings.HasPrefix(header, "Bearer ") {
+		token = strings.TrimSpace(strings.TrimPrefix(header, "Bearer "))
+	}
+	if token == "" {
+		if cookie, err := c.Cookie("ndege_token"); err == nil {
+			token = cookie
+		}
+	}
 	if token != "" {
 		var expires time.Time
 		if claims, err := auth.ParseToken(token, h.Cfg.JWTSecret); err == nil {

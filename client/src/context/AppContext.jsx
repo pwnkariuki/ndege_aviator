@@ -81,6 +81,7 @@ export function AppProvider({ children }) {
     setBalance(0);
     closeSocket();
     toast('You have been logged out.', 'info');
+    setTimeout(() => { window.location.replace('/'); }, 50);
   }, [toast]);
 
     const value = {
