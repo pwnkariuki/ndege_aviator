@@ -76,6 +76,9 @@ export default function Aviator() {
   const [countdown, setCountdown] = useState(0);
   const [amount, setAmount] = useState('100');
   const [autoValue, setAutoValue] = useState('2.00');
+  const [betTab, setBetTab] = useState('bet');
+  const [autoBet, setAutoBet] = useState(false);
+  const [autoCashoutEnabled, setAutoCashoutEnabled] = useState(true);
   const [activeBet, setActiveBet] = useState(null);
   const [result, setResult] = useState(null);
   const [feed, setFeed] = useState([]);
@@ -264,6 +267,12 @@ export default function Aviator() {
     if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight;
   }, [history.length]);
 
+  useEffect(() => {
+    if (phase !== 'betting' || !autoBet || !isAuthenticated || activeBet) return;
+    const t = setTimeout(() => { placeBet(); }, 250);
+    return () => clearTimeout(t);
+  }, [phase, autoBet, isAuthenticated, activeBet]);
+
   const placeBet = async () => {
     if (!isAuthenticated) {
       try {
@@ -275,7 +284,7 @@ export default function Aviator() {
     const value = Number(amount);
     if (!value || value < 10) return toast('Minimum bet is KSh 10.', 'error');
     if (value > balance) return toast('Insufficient balance.', 'error');
-    const auto = autoValue ? Number(autoValue) : null;
+    const auto = autoCashoutEnabled && autoValue ? Number(autoValue) : null;
     if (auto !== null && (auto < 1.1 || auto > 30)) {
       return toast('Auto cash-out must be between 1.10x and 30x.', 'error');
     }
@@ -399,20 +408,34 @@ export default function Aviator() {
               )}
 
               {(!activeBet || phase === 'flying' || phase === 'crashed') && (
-                <div className="bet-panel">
-                  <div className="bet-row">
-                    <div className="amount-box">
-                      <label>BET AMOUNT (KSh)</label>
+                <div className="bet-panel betika-style">
+                  <div className="bet-tabs">
+                    <button className={betTab === 'bet' ? 'active' : ''} onClick={() => setBetTab('bet')}>Bet</button>
+                    <button className={betTab === 'auto' ? 'active' : ''} onClick={() => setBetTab('auto')}>Auto</button>
+                  </div>
+                  <div className="amount-box">
+                    <label>BET AMOUNT (KSh)</label>
+                    <div className="amount-input-row">
+                      <button className="amount-step" onClick={() => setAmount((v) => String(Math.max(10, Number(v || 0) - 10)))}>−</button>
                       <input type="number" min="10" value={amount} onChange={(e) => setAmount(e.target.value)} />
-                      <div className="quick-chips">{QUICK.map((q) => <button key={q} onClick={() => setAmount(String(q))}>{q}</button>)}</div>
+                      <button className="amount-step" onClick={() => setAmount((v) => String(Number(v || 0) + 10))}>+</button>
                     </div>
-                    <div className="auto-box">
-                      <label>Auto cash-out (x)</label>
-                      <div className="auto-input">
-                        <input type="number" min="1.1" max="30" step="0.1" value={autoValue} placeholder="off" onChange={(e) => setAutoValue(e.target.value)} />
-                        <span>x</span>
-                      </div>
-                      <small className="muted">Leave empty to disable.</small>
+                    <div className="quick-chips">{[100, 250, 1000, 5000].map((q) => <button key={q} onClick={() => setAmount(String(q))}>{q.toLocaleString('en-KE')}</button>)}</div>
+                  </div>
+                  <div className="bet-toggles">
+                    <div className="toggle-row">
+                      <span>Auto bet</span>
+                      <button className={`toggle ${autoBet ? 'on' : ''}`} onClick={() => setAutoBet((v) => !v)} aria-pressed={autoBet} />
+                    </div>
+                    <div className="toggle-row">
+                      <span>Auto Cash Out</span>
+                      <button className={`toggle ${autoCashoutEnabled ? 'on' : ''}`} onClick={() => setAutoCashoutEnabled((v) => !v)} aria-pressed={autoCashoutEnabled} />
+                      {autoCashoutEnabled && (
+                        <div className="auto-input">
+                          <input type="number" min="1.1" max="30" step="0.1" value={autoValue} placeholder="1.10" onChange={(e) => setAutoValue(e.target.value)} />
+                          <span>x</span>
+                        </div>
+                      )}
                     </div>
                   </div>
                   {phase !== 'betting' && <div className="bet-note">Bet will be placed for the next round.</div>}

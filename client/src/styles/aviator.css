@@ -191,3 +191,19 @@
 .cookie-btn { border: none; border-radius: 4px; padding: 9px 16px; font-size: 12px; font-weight: 700; cursor: pointer; }
 .cookie-btn-primary { background: #fed800; color: #16202c; }
 .cookie-btn-secondary { background: rgba(255,255,255,.1); color: #fff; border: 1px solid rgba(255,255,255,.2); }
+
+.betika-style { display: flex; flex-direction: column; gap: 12px; }
+.bet-tabs { display: flex; gap: 6px; }
+.bet-tabs button { flex: 1; border: 1px solid #2a3a52; background: #131f31; color: #8fa3ba; padding: 8px; border-radius: 6px; font-weight: 700; cursor: pointer; }
+.bet-tabs button.active { background: var(--yellow); color: var(--black); border-color: var(--yellow); }
+.amount-input-row { display: flex; align-items: center; gap: 6px; }
+.amount-step { width: 36px; height: 36px; border: 1px solid #2a3a52; background: #131f31; color: #fff; border-radius: 6px; font-size: 18px; font-weight: 700; cursor: pointer; }
+.amount-step:hover { background: #1d2c42; }
+.bet-toggles { display: flex; flex-direction: column; gap: 8px; }
+.toggle-row { display: flex; align-items: center; gap: 10px; color: #cfe0f5; font-size: 12px; font-weight: 600; }
+.toggle { width: 34px; height: 18px; border-radius: 9px; border: none; background: #2a3a52; position: relative; cursor: pointer; transition: background .2s; }
+.toggle.on { background: var(--green); }
+.toggle::after { content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: transform .2s; }
+.toggle.on::after { transform: translateX(16px); }
+.auto-input { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+.auto-input input { width: 70px; }
