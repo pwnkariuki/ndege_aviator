@@ -67,27 +67,31 @@ export default function Header() {
         <div className="header-actions">
           {isAuthenticated ? (
             <>
-              <Link to="/account?tab=notifications" className="header-icon-link" title="Notifications">
-                <span className="header-icon">🔔</span>
-                <span className="header-icon-label">Notifications</span>
-              </Link>
-              <Link to="/account?tab=bets" className="header-icon-link" title="My Bets">
-                <span className="header-icon">🎫</span>
-                <span className="header-icon-label">My Bets</span>
-              </Link>
-              <Link to="/account" className="header-icon-link" title="Profile">
-                <span className="header-icon">👤</span>
-                <span className="header-icon-label">Profile</span>
-              </Link>
-              <Link to="/account" className="balance-chip" title="Account balance">
-                <span className="balance-label">BALANCE</span>
-                <span className="balance-value">KSh {Number(balance).toLocaleString('en-KE', { minimumFractionDigits: 2 })}</span>
-              </Link>
-              <Link to="/account" className="btn-deposit">DEPOSIT</Link>
-              <button className="header-icon-link logout-link" onClick={onLogout} title="Log out">
-                <span className="header-icon">🚪</span>
-                <span className="header-icon-label">Log Out</span>
-              </button>
+              <div className="header-link-group">
+                <Link to="/account?tab=notifications" className="header-icon-link" title="Notifications">
+                  <span className="header-icon">🔔</span>
+                  <span className="header-icon-label">Notifications</span>
+                </Link>
+                <Link to="/account?tab=bets" className="header-icon-link" title="My Bets">
+                  <span className="header-icon">🎫</span>
+                  <span className="header-icon-label">My Bets</span>
+                </Link>
+                <Link to="/account" className="header-icon-link" title="Profile">
+                  <span className="header-icon">👤</span>
+                  <span className="header-icon-label">Profile</span>
+                </Link>
+              </div>
+              <div className="header-balance-group">
+                <Link to="/account" className="balance-chip" title="Account balance">
+                  <span className="balance-label">BALANCE</span>
+                  <span className="balance-value">KSh {Number(balance).toLocaleString('en-KE', { minimumFractionDigits: 2 })}</span>
+                </Link>
+                <Link to="/account" className="btn-deposit">DEPOSIT</Link>
+                <button className="header-icon-link logout-link" onClick={onLogout} title="Log out">
+                  <span className="header-icon">🚪</span>
+                  <span className="header-icon-label">Log Out</span>
+                </button>
+              </div>
             </>
           ) : (
             <>
