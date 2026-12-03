@@ -72,9 +72,9 @@ export default function Account() {
         }
         if (!done) toast('Payment still pending. Check again later.', 'info');
       } else {
-        const data = await api.post('/account/withdraw', { amount: value });
+        const data = await api.post('/payments/mpesa/b2c', { amount: value, phone: phone || user?.phone });
         await refreshBalance();
-        toast(`Withdrawal successful · ${data.reference}`, 'success');
+        toast(data.message || 'Withdrawal initiated.', 'success');
         setAmount('1000');
         loadTabData();
       }

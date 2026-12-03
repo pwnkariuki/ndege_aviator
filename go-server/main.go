@@ -17,6 +17,7 @@ import (
 	"ndege/internal/database"
 	"ndege/internal/game"
 	"ndege/internal/handlers"
+	"ndege/internal/jobs"
 	"ndege/internal/ws"
 
 	"github.com/gin-contrib/cors"
@@ -54,6 +55,7 @@ func main() {
 		return false
 	}
 	go hub.Run()
+	go jobs.RunReconciler(db, cfg, 5*time.Minute)
 
 	engine := game.New(db, hub, cfg)
 
@@ -192,6 +194,9 @@ func main() {
 	r.POST("/api/payments/mpesa/stkpush", auth.Middleware(db, cfg.JWTSecret), handler.MpesaSTKPush)
 	r.GET("/api/payments/mpesa/status/:checkoutId", auth.Middleware(db, cfg.JWTSecret), handler.MpesaStatus)
 	r.POST("/api/payments/mpesa/callback", handler.MpesaCallback)
+	r.POST("/api/payments/mpesa/b2c", auth.Middleware(db, cfg.JWTSecret), handler.MpesaB2CWithdraw)
+	r.POST("/api/payments/mpesa/b2c/result", handler.MpesaB2CResult)
+	r.POST("/api/payments/mpesa/b2c/timeout", handler.MpesaB2CTimeout)
 	r.POST("/api/game/cashout", auth.Middleware(db, cfg.JWTSecret), handler.CashOut)
 	r.GET("/api/game/active-bet", auth.Middleware(db, cfg.JWTSecret), handler.ActiveBet)
 	r.GET("/api/game/stats", auth.Middleware(db, cfg.JWTSecret), handler.GameStats)

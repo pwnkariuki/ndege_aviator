@@ -12,12 +12,15 @@ import (
 )
 
 type Config struct {
-	Env            string
-	ConsumerKey    string
-	ConsumerSecret string
-	Shortcode      string
-	Passkey        string
-	CallbackURL    string
+	Env                         string
+	ConsumerKey                 string
+	ConsumerSecret              string
+	Shortcode                   string
+	Passkey                     string
+	CallbackURL                 string
+	DarajaB2CShortcode          string
+	DarajaB2CInitiator          string
+	DarajaB2CSecurityCredential string
 }
 
 func BaseURL(env string) string {
@@ -145,4 +148,48 @@ func QuerySTK(cfg Config, checkoutRequestID string) (int, string, string, error)
 		return -1, "", "", err
 	}
 	return out.ResultCode, out.ResultDesc, out.MpesaReceiptNumber, nil
+}
+
+type B2CResponse struct {
+	ConversationID           string `json:"ConversationID"`
+	OriginatorConversationID string `json:"OriginatorConversationID"`
+	ResponseCode             string `json:"ResponseCode"`
+	ResponseDescription      string `json:"ResponseDescription"`
+}
+
+func B2C(cfg Config, phone string, amount float64, remarks, resultURL, timeoutURL string) (*B2CResponse, error) {
+	token, err := AccessToken(cfg)
+	if err != nil {
+		return nil, err
+	}
+	body := map[string]any{
+		"InitiatorName":      cfg.DarajaB2CInitiator,
+		"SecurityCredential": cfg.DarajaB2CSecurityCredential,
+		"CommandID":          "BusinessPayment",
+		"Amount":             int(amount),
+		"PartyA":             cfg.DarajaB2CShortcode,
+		"PartyB":             normalizePhone(phone),
+		"Remarks":            remarks,
+		"QueueTimeOutURL":    timeoutURL,
+		"ResultURL":          resultURL,
+		"Occasion":           "Withdrawal",
+	}
+	b, _ := json.Marshal(body)
+	req, _ := http.NewRequest("POST", BaseURL(cfg.Env)+"/mpesa/b2c/v1/paymentrequest", bytes.NewReader(b))
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	var out B2CResponse
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+		rb, _ := io.ReadAll(resp.Body)
+		return nil, fmt.Errorf("b2c decode: %v %s", err, string(rb))
+	}
+	if out.ResponseCode != "0" {
+		return &out, fmt.Errorf("b2c failed: %s", out.ResponseDescription)
+	}
+	return &out, nil
 }
