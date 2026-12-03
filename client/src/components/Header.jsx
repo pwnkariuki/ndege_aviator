@@ -67,33 +67,27 @@ export default function Header() {
         <div className="header-actions">
           {isAuthenticated ? (
             <>
+              <Link to="/account?tab=notifications" className="header-icon-link" title="Notifications">
+                <span className="header-icon">🔔</span>
+                <span className="header-icon-label">Notifications</span>
+              </Link>
+              <Link to="/account?tab=bets" className="header-icon-link" title="My Bets">
+                <span className="header-icon">🎫</span>
+                <span className="header-icon-label">My Bets</span>
+              </Link>
+              <Link to="/account" className="header-icon-link" title="Profile">
+                <span className="header-icon">👤</span>
+                <span className="header-icon-label">Profile</span>
+              </Link>
               <Link to="/account" className="balance-chip" title="Account balance">
                 <span className="balance-label">BALANCE</span>
                 <span className="balance-value">KSh {Number(balance).toLocaleString('en-KE', { minimumFractionDigits: 2 })}</span>
               </Link>
               <Link to="/account" className="btn-deposit">DEPOSIT</Link>
-              <div className="user-menu" ref={dropdownRef}>
-                <button className="user-trigger" onClick={() => setUserOpen((v) => !v)}>
-                  <span className="avatar">{user?.username?.slice(0, 1).toUpperCase()}</span>
-                  <span className="user-name">{user?.username}</span>
-                  <span className="caret">▾</span>
-                </button>
-                {userOpen && (
-                  <div className="user-dropdown">
-                    <div className="dropdown-head">
-                      <span className="avatar large">{user?.username?.slice(0, 1).toUpperCase()}</span>
-                      <div>
-                        <strong>{user?.username}</strong>
-                        <small>{user?.email}</small>
-                      </div>
-                    </div>
-                    <Link to="/account" onClick={() => setUserOpen(false)}>My Account</Link>
-                    <Link to="/account?tab=transactions" onClick={() => setUserOpen(false)}>Transactions</Link>
-                    <Link to="/account?tab=bets" onClick={() => setUserOpen(false)}>My Bets</Link>
-                    <button onClick={onLogout}>Log Out</button>
-                  </div>
-                )}
-              </div>
+              <button className="header-icon-link logout-link" onClick={onLogout} title="Log out">
+                <span className="header-icon">🚪</span>
+                <span className="header-icon-label">Log Out</span>
+              </button>
             </>
           ) : (
             <>
